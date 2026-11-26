@@ -1182,16 +1182,17 @@ impl PhotocraftApp {
 
     fn tools_panel(&mut self, ui: &mut egui::Ui) {
         ui.add_space(4.0);
+        // Los botones se encogen si la ventana es baja, para que quepan todas las herramientas.
+        let btn = ((ui.available_height() - 120.0) / (Tool::ALL.len() as f32 + 1.5)).clamp(22.0, 34.0);
         ui.vertical_centered(|ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
             for (i, t) in Tool::ALL.into_iter().enumerate() {
                 if i > 0 && Tool::GROUP_ENDS.contains(&(i - 1)) {
-                    ui.add_space(4.0);
-                    ui.separator();
                     ui.add_space(2.0);
+                    ui.separator();
                 }
                 let tip = format!("{} ({:?})", t.label(), t.key());
-                if icons::button(ui, t.icon(), 34.0, self.tool == t, true, &tip).clicked() {
+                if icons::button(ui, t.icon(), btn, self.tool == t, true, &tip).clicked() {
                     self.set_tool(t);
                 }
             }
