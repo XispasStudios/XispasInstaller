@@ -1,0 +1,58 @@
+name: Web de Kcodosz en Roblox
+
+# Cada hora descarga de la API pública de Roblox el perfil SecretKcodosz,
+# la comunidad Kcodosz y sus juegos, y publica la web en GitHub Pages.
+# Si Roblox falla, no se publica nada y se mantiene la versión anterior.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'roblox-web/**'
+      - 'scripts/roblox-data.mjs'
+      - '.github/workflows/kcodosz-roblox.yml'
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: kcodosz-roblox-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Probar el script de datos
+        run: node --test scripts/roblox-data.test.mjs
+      - name: Descargar los datos de Roblox
+        env:
+          ROBLOX_USER: SecretKcodosz
+          ROBLOX_GROUP: Kcodosz
+        run: node scripts/roblox-data.mjs roblox-web/datos.json
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: roblox-web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

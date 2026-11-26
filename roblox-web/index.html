@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kcodosz en Roblox</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="SecretKcodosz en Roblox: su perfil, la comunidad Kcodosz y todos sus juegos, actualizados cada hora.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: barra flotante; portada con perfil y avatar; cifras; rejilla de juegos con filtros; comunidad. */
+:root{
+  --bg:#faf7f4; --bg2:#f2ede8; --card:#ffffff; --line:#e6dfd8; --text:#1b1a1c; --muted:#6b6560;
+  --coral:#ff6a3d; --coral-ink:#c8431c; --soft:#ffe6dc; --ok:#15803d; --warn:#a16207;
+  --shadow:0 20px 50px -24px rgba(60,30,10,.25);
+  --display:"Bricolage Grotesque",system-ui,sans-serif; --body:Inter,system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#131214; --bg2:#1a191c; --card:#1c1b1e; --line:#2f2d32; --text:#f0ede9; --muted:#9e9894;
+  --coral-ink:#ff8862; --soft:#3a2219; --ok:#4ade80; --warn:#facc15; --shadow:0 24px 60px -24px rgba(0,0,0,.7); color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#131214; --bg2:#1a191c; --card:#1c1b1e; --line:#2f2d32; --text:#f0ede9; --muted:#9e9894;
+  --coral-ink:#ff8862; --soft:#3a2219; --ok:#4ade80; --warn:#facc15; --shadow:0 24px 60px -24px rgba(0,0,0,.7); color-scheme:dark;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font:16px/1.6 var(--body);overflow-x:hidden;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+img{max-width:100%;height:auto;display:block}
+h1,h2,h3{font-family:var(--display);font-weight:800;line-height:1.04;letter-spacing:-.02em;text-wrap:balance}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
+:focus-visible{outline:2px solid var(--coral);outline-offset:3px;border-radius:8px}
+.eyebrow{display:inline-block;font-family:var(--display);font-weight:600;color:var(--coral-ink);font-size:15px;margin-bottom:10px}
+.muted{color:var(--muted)}
+
+/* barra */
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:60}
+.bar-wrap{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px);z-index:50;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+.bar{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:6px;height:60px;padding:0 8px 0 14px;border-radius:20px;background:color-mix(in srgb,var(--card) 84%,transparent);backdrop-filter:blur(14px);border:1px solid var(--line);box-shadow:var(--shadow)}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-family:var(--display);font-weight:800;font-size:20px;margin-right:auto}
+.badge{width:34px;height:34px;border-radius:10px;background:var(--coral);display:grid;place-items:center;color:#fff;font:800 19px var(--display)}
+.links{display:flex;gap:2px}
+.links a{padding:8px 14px;border-radius:12px;text-decoration:none;color:var(--muted);font-weight:500;font-size:15px}
+.links a:hover{color:var(--text);background:var(--bg2)}
+.icon-btn{width:42px;height:42px;border-radius:12px;border:0;background:none;color:var(--text);display:grid;place-items:center;cursor:pointer}
+.icon-btn:hover{background:var(--bg2)}
+.icon-btn svg{width:21px;height:21px}
+
+/* botones */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:0 22px;border-radius:999px;text-decoration:none;font-family:var(--display);font-weight:600;font-size:16px;border:1px solid transparent;cursor:pointer;transition:transform .2s,box-shadow .2s,background .2s}
+.btn svg{width:19px;height:19px;flex:none}
+.btn-p{background:var(--coral);color:#fff;box-shadow:0 10px 28px -12px var(--coral)}
+.btn-p:hover{transform:translateY(-2px)}
+.btn-g{background:var(--card);border-color:var(--line);color:var(--text)}
+.btn-g:hover{background:var(--bg2)}
+.btn-sm{min-height:38px;padding:0 16px;font-size:14.5px}
+
+/* portada */
+.hero{padding:56px 0 40px}
+.hero-grid{display:grid;grid-template-columns:1.25fr 1fr;gap:48px;align-items:center}
+.hero h1{font-size:clamp(46px,7.5vw,96px)}
+.handle{font-size:18px;margin-top:10px}
+.bio{font-size:clamp(17px,2vw,20px);margin:18px 0 22px;max-width:44ch;white-space:pre-line}
+.counts{display:flex;flex-wrap:wrap;gap:8px 26px;margin-bottom:26px}
+.counts b{font-family:var(--display);font-size:24px;margin-right:6px}
+.ctas{display:flex;gap:10px;flex-wrap:wrap}
+.avatar{position:relative;aspect-ratio:1;max-width:460px;width:100%;justify-self:end;border-radius:36px;background:radial-gradient(circle at 50% 40%,#ffb08f,var(--coral) 70%);box-shadow:var(--shadow);overflow:hidden;display:grid;place-items:center}
+.avatar img{width:94%;height:94%;object-fit:contain;filter:drop-shadow(0 18px 24px rgba(0,0,0,.25))}
+.avatar .ph{font:800 clamp(120px,18vw,200px) var(--display);color:#fff}
+.verified{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#3b82f6;color:#fff;font-size:17px;vertical-align:middle;margin-left:8px}
+
+/* cifras */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px 20px}
+.stat b{display:block;font:800 clamp(26px,3.4vw,36px) var(--display);font-variant-numeric:tabular-nums}
+.stat span{color:var(--muted);font-size:14.5px}
+
+/* secciones */
+section{padding:70px 0}
+h2{font-size:clamp(32px,5vw,54px)}
+.lead{color:var(--muted);font-size:18px;margin-top:10px;max-width:60ch}
+
+/* juegos */
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin:26px 0 22px;align-items:center}
+.search{flex:1 1 240px;min-width:0;height:46px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:0 18px;font:inherit}
+.select{height:46px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:0 16px;font:inherit}
+.chip{height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--text);font:600 14.5px var(--display);cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--coral);border-color:var(--coral);color:#fff}
+.games{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:16px}
+.game{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden;min-width:0;transition:transform .2s,box-shadow .2s}
+.game:hover{transform:translateY(-3px);box-shadow:var(--shadow)}
+.thumb{aspect-ratio:16/10;background:linear-gradient(135deg,var(--soft),var(--bg2));display:grid;place-items:center;overflow:hidden}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.thumb .ph{font:800 54px var(--display);color:var(--coral)}
+.game .body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:6px;flex:1}
+.game h3{font-size:19px}
+.tag{font-size:13px;font-weight:600;color:var(--coral-ink)}
+.nums{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:14px;color:var(--muted)}
+.live{color:var(--ok);font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.live::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 0 3px color-mix(in srgb,currentColor 25%,transparent)}
+.desc{font-size:14.5px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.game .btn{margin-top:auto;align-self:flex-start}
+.none{padding:40px;text-align:center;border:1px dashed var(--line);border-radius:22px;color:var(--muted)}
+
+/* comunidad */
+.group{display:grid;grid-template-columns:auto 1fr;gap:28px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:28px;padding:30px;margin-top:26px}
+.gicon{width:clamp(110px,14vw,160px);aspect-ratio:1;border-radius:30px;background:var(--coral);overflow:hidden;display:grid;place-items:center;color:#fff;font:800 80px var(--display)}
+.gicon img{width:100%;height:100%;object-fit:cover}
+.group h3{font-size:clamp(30px,4.6vw,50px)}
+.shout{margin-top:16px;background:var(--soft);border-radius:20px;padding:18px 20px}
+.shout small{font-weight:600;color:var(--coral-ink)}
+.gdesc{margin-top:16px;white-space:pre-line}
+
+footer{border-top:1px solid var(--line);padding:28px 0 calc(28px + env(safe-area-inset-bottom,0px));color:var(--muted);font-size:14px}
+.foot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.note{background:var(--soft);color:var(--coral-ink);border-radius:14px;padding:12px 16px;margin-top:16px;font-weight:500}
+.skel{background:linear-gradient(90deg,var(--bg2),var(--line),var(--bg2));background-size:200% 100%;animation:sh 1.2s infinite;border-radius:12px}
+@keyframes sh{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+@media (max-width:880px){
+  .links{display:none}
+  .hero-grid{grid-template-columns:1fr}
+  .avatar{justify-self:start;max-width:340px}
+  .stats{grid-template-columns:1fr 1fr}
+  .group{grid-template-columns:1fr}
+}
+@media (max-width:520px){.ctas .btn{flex:1 1 100%}}
+</style>
+</head>
+<body>
+
+<div class="bar-wrap">
+  <header class="bar">
+    <a class="brand" href="#"><span class="badge">K</span>Kcodosz</a>
+    <nav class="links" aria-label="Secciones"><a href="#perfil">Perfil</a><a href="#juegos">Juegos</a><a href="#comunidad">Comunidad</a></nav>
+    <button class="icon-btn" id="theme" aria-label="Cambiar entre tema claro y oscuro">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+    </button>
+    <a class="btn btn-p btn-sm" id="join-top" href="#comunidad">Unirse</a>
+  </header>
+</div>
+
+<main id="app">
+  <section class="hero" id="perfil" style="padding-top:56px">
+    <div class="wrap hero-grid">
+      <div>
+        <div class="skel" style="height:22px;width:180px"></div>
+        <div class="skel" style="height:84px;width:80%;margin-top:16px"></div>
+        <div class="skel" style="height:60px;width:90%;margin-top:18px"></div>
+      </div>
+      <div class="avatar"><span class="ph">K</span></div>
+    </div>
+  </section>
+  <div class="wrap"><p class="muted" id="status">Cargando los datos de Roblox…</p></div>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <span id="updated">Datos de la API pública de Roblox.</span>
+    <span>Kcodosz · SecretKcodosz en Roblox</span>
+  </div>
+</footer>
+
+<script>
+const root = document.documentElement;
+try { const t = localStorage.getItem('kcodosz-tema'); if (t) root.dataset.theme = t; } catch (e) {}
+document.getElementById('theme').onclick = () => {
+  const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  root.dataset.theme = dark ? 'light' : 'dark';
+  try { localStorage.setItem('kcodosz-tema', root.dataset.theme); } catch (e) {}
+};
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = n => (n ?? 0).toLocaleString('es-ES');
+const short = n => {
+  n = n || 0;
+  if (n < 10000) return num(n);
+  if (n < 1e6) return (n / 1e3).toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' mil';
+  return (n / 1e6).toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' M';
+};
+const date = iso => {
+  const d = new Date(iso);
+  return isNaN(d) ? '—' : d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
+};
+const ago = iso => {
+  const s = (Date.now() - new Date(iso)) / 1000;
+  if (!(s >= 0)) return '';
+  if (s < 3600) return `hace ${Math.max(1, Math.round(s / 60))} min`;
+  if (s < 86400) return `hace ${Math.round(s / 3600)} h`;
+  return `hace ${Math.round(s / 86400)} días`;
+};
+const safeUrl = u => (typeof u === 'string' && /^https:\/\/[a-z0-9.-]*rbxcdn\.com\//i.test(u)) ? u : null;
+// Si una imagen de Roblox no carga, se muestra la inicial en su lugar.
+function imgFail(el) {
+  const s = document.createElement('span');
+  s.className = 'ph';
+  s.textContent = el.dataset.ph || '';
+  el.replaceWith(s);
+}
+const img = (u, alt, ph) => safeUrl(u)
+  ? `<img src="${esc(u)}" alt="${esc(alt)}" loading="lazy" data-ph="${esc(ph)}" onerror="imgFail(this)">`
+  : `<span class="ph">${esc(ph)}</span>`;
+
+let DATA = null;
+const state = { q: '', sort: 'visits', only: 'all' };
+
+function render() {
+  const d = DATA, p = d.profile, g = d.group;
+  const games = d.games || [];
+  const totals = games.reduce((a, x) => ({ v: a.v + (x.visits || 0), p: a.p + (x.playing || 0), f: a.f + (x.favorites || 0) }), { v: 0, p: 0, f: 0 });
+  const profileUrl = `https://www.roblox.com/users/${p.id}/profile`;
+  const groupUrl = g ? `https://www.roblox.com/communities/${g.id}` : null;
+  document.getElementById('join-top').href = groupUrl || profileUrl;
+  document.getElementById('join-top').target = '_blank';
+  document.getElementById('join-top').rel = 'noopener';
+  const counts = [[d.followers, 'seguidores'], [d.friends, 'amigos'], [d.following, 'siguiendo']].filter(c => c[0] != null)
+    .map(([v, l]) => `<span><b>${short(v)}</b><span class="muted">${l}</span></span>`).join('');
+
+  document.getElementById('app').innerHTML = `
+  ${d.sample ? '<div class="wrap"><p class="note">Vista previa con datos de ejemplo. La web publicada muestra los datos reales de Roblox.</p></div>' : ''}
+  <section class="hero" id="perfil">
+    <div class="wrap hero-grid">
+      <div>
+        <span class="eyebrow">Roblox · @${esc(p.name)}</span>
+        <h1>${esc(p.displayName || p.name)}${p.verified ? '<span class="verified" title="Verificado">✓</span>' : ''}</h1>
+        <p class="handle muted">@${esc(p.name)} · En Roblox desde el ${date(p.created)}</p>
+        ${p.description ? `<p class="bio">${esc(p.description)}</p>` : '<div style="height:18px"></div>'}
+        <div class="counts">${counts}</div>
+        <div class="ctas">
+          <a class="btn btn-p" href="${profileUrl}" target="_blank" rel="noopener">Ver perfil en Roblox</a>
+          ${g ? `<a class="btn btn-g" href="${groupUrl}" target="_blank" rel="noopener">Unirse a ${esc(g.name)}</a>` : ''}
+        </div>
+      </div>
+      <div class="avatar">${img(d.images?.avatar, `Avatar de ${p.name}`, (p.displayName || p.name || 'K')[0])}</div>
+    </div>
+    <div class="wrap stats">
+      <div class="stat"><b>${games.length}</b><span>juegos creados</span></div>
+      <div class="stat"><b>${short(totals.v)}</b><span>visitas en total</span></div>
+      <div class="stat"><b>${short(totals.p)}</b><span>jugando ahora</span></div>
+      <div class="stat"><b>${short(totals.f)}</b><span>favoritos</span></div>
+    </div>
+  </section>
+
+  <section id="juegos">
+    <div class="wrap">
+      <span class="eyebrow">Juegos</span>
+      <h2>Mis juegos en Roblox</h2>
+      <p class="lead">${games.length} juegos públicos creados por @${esc(p.name)}${g ? ` y por la comunidad ${esc(g.name)}` : ''}.</p>
+      <div class="tools">
+        <input class="search" id="q" type="search" placeholder="Buscar juego" aria-label="Buscar juego" value="${esc(state.q)}">
+        <select class="select" id="sort" aria-label="Ordenar">
+          ${[['visits', 'Más visitas'], ['playing', 'Jugando ahora'], ['favorites', 'Más favoritos'], ['updated', 'Actualizados hace poco'], ['name', 'Nombre']]
+            .map(([v, l]) => `<option value="${v}" ${state.sort === v ? 'selected' : ''}>${l}</option>`).join('')}
+        </select>
+        ${g ? [['all', 'Todos'], ['user', 'Míos'], ['group', 'De la comunidad']].map(([v, l]) => `<button class="chip" data-only="${v}" aria-pressed="${state.only === v}">${l}</button>`).join('') : ''}
+      </div>
+      <div class="games" id="games"></div>
+    </div>
+  </section>
+
+  <section id="comunidad">
+    <div class="wrap">
+      <span class="eyebrow">Comunidad</span>
+      <h2>La comunidad de Roblox</h2>
+      ${g ? `
+      <div class="group">
+        <div class="gicon">${img(d.images?.group, `Icono de ${g.name}`, (g.name || 'K')[0])}</div>
+        <div>
+          <h3>${esc(g.name)}${g.verified ? '<span class="verified" title="Verificada">✓</span>' : ''}</h3>
+          <p class="muted" style="margin-top:8px">${num(g.memberCount)} miembros${g.owner ? ` · Dueño: @${esc(g.owner.username)}` : ''} · ${g.publicEntryAllowed ? 'Entrada libre' : 'Con aprobación'}</p>
+          <div class="ctas" style="margin-top:16px"><a class="btn btn-p" href="${groupUrl}" target="_blank" rel="noopener">${g.publicEntryAllowed ? 'Unirse en Roblox' : 'Solicitar unirse'}</a></div>
+        </div>
+      </div>
+      ${g.shout ? `<div class="shout"><small>Último anuncio · ${date(g.shout.updated)}</small><p>${esc(g.shout.body)}</p></div>` : ''}
+      ${g.description ? `<p class="gdesc">${esc(g.description)}</p>` : ''}` : `<p class="lead">No se ha encontrado la comunidad «${esc(d.settings?.group || 'Kcodosz')}».</p>`}
+    </div>
+  </section>`;
+
+  document.getElementById('updated').textContent = `Datos de la API pública de Roblox · actualizados ${ago(d.generatedAt)} (${new Date(d.generatedAt).toLocaleString('es-ES')}).`;
+  const q = document.getElementById('q');
+  q.oninput = () => { state.q = q.value; renderGames(); };
+  document.getElementById('sort').onchange = e => { state.sort = e.target.value; renderGames(); };
+  document.querySelectorAll('[data-only]').forEach(b => b.onclick = () => {
+    state.only = b.dataset.only;
+    document.querySelectorAll('[data-only]').forEach(x => x.setAttribute('aria-pressed', x === b));
+    renderGames();
+  });
+  renderGames();
+}
+
+function renderGames() {
+  const d = DATA, g = d.group;
+  const q = state.q.trim().toLowerCase();
+  let list = (d.games || []).filter(x => (!q || (x.name + ' ' + x.description).toLowerCase().includes(q)) && (state.only === 'all' || x.source === state.only));
+  const by = { visits: (a, b) => b.visits - a.visits, playing: (a, b) => b.playing - a.playing, favorites: (a, b) => b.favorites - a.favorites,
+    updated: (a, b) => String(b.updated).localeCompare(String(a.updated)), name: (a, b) => a.name.localeCompare(b.name, 'es') };
+  list.sort(by[state.sort]);
+  const el = document.getElementById('games');
+  if (!list.length) {
+    el.innerHTML = `<div class="none" style="grid-column:1/-1">${(d.games || []).length ? 'No hay juegos que coincidan con la búsqueda.' : 'Todavía no hay juegos públicos.'}</div>`;
+    return;
+  }
+  el.innerHTML = list.map(x => `
+    <article class="game">
+      <div class="thumb">${img(d.images?.games?.[x.id], `Icono de ${x.name}`, (x.name || '?')[0])}</div>
+      <div class="body">
+        <span class="tag">${x.source === 'group' ? `Comunidad · ${esc(g?.name || '')}` : 'Mío'}${x.genre ? ` · ${esc(x.genre)}` : ''}</span>
+        <h3>${esc(x.name)}</h3>
+        <div class="nums">
+          ${x.playing ? `<span class="live">${short(x.playing)} jugando</span>` : '<span>0 jugando</span>'}
+          <span>${short(x.visits)} visitas</span><span>${short(x.favorites)} favoritos</span>
+        </div>
+        <span class="muted" style="font-size:13.5px">Actualizado el ${date(x.updated)}</span>
+        ${x.description ? `<p class="desc">${esc(x.description)}</p>` : ''}
+        ${x.placeId ? `<a class="btn btn-p btn-sm" href="https://www.roblox.com/games/${x.placeId}" target="_blank" rel="noopener">Jugar en Roblox</a>` : ''}
+      </div>
+    </article>`).join('');
+}
+
+fetch('datos.json', { cache: 'no-store' })
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(d => { if (!d?.profile) throw new Error('sin perfil'); DATA = d; render(); })
+  .catch(() => {
+    document.getElementById('status').innerHTML = 'Todavía no hay datos de Roblox. Se generan automáticamente al publicar la web; vuelve a mirar en unos minutos.';
+  });
+</script>
+</body>
+</html>
