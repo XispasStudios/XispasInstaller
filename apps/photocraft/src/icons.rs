@@ -1,6 +1,10 @@
 //! Iconos propios de Photocraft, dibujados con formas vectoriales.
+//!
+//! Todos se diseñan sobre una rejilla de 24 × 24 unidades con trazos de
+//! extremos redondeados, para que se vean nítidos a cualquier tamaño.
 
-use eframe::egui::{self, pos2, vec2, Color32, Painter, Pos2, Rect, Response, Sense, Shape, Stroke, Ui};
+use eframe::egui::{self, vec2, Color32, Painter, Pos2, Rect, Response, Sense, Shape, Stroke, Ui};
+use std::f32::consts::{PI, TAU};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Icon {
@@ -38,214 +42,337 @@ pub enum Icon {
     Sharpen,
 }
 
+/// Lápiz sobre una rejilla de 24 × 24 dentro de un rectángulo.
+struct Pen<'a> {
+    p: &'a Painter,
+    o: Pos2,
+    k: f32,
+    c: Color32,
+}
+
+impl Pen<'_> {
+    fn at(&self, x: f32, y: f32) -> Pos2 {
+        self.o + vec2(x * self.k, y * self.k)
+    }
+    fn w(&self, w: f32) -> f32 {
+        (w * self.k).max(1.0)
+    }
+    /// Línea con extremos redondeados.
+    fn line(&self, a: (f32, f32), b: (f32, f32), w: f32) {
+        let (pa, pb, ww) = (self.at(a.0, a.1), self.at(b.0, b.1), self.w(w));
+        self.p.line_segment([pa, pb], Stroke::new(ww, self.c));
+        self.p.circle_filled(pa, ww / 2.0, self.c);
+        self.p.circle_filled(pb, ww / 2.0, self.c);
+    }
+    /// Polilínea con uniones redondeadas.
+    fn path(&self, pts: &[(f32, f32)], w: f32, closed: bool) {
+        let mut v: Vec<Pos2> = pts.iter().map(|&(x, y)| self.at(x, y)).collect();
+        if closed {
+            v.push(v[0]);
+        }
+        let ww = self.w(w);
+        for q in &v {
+            self.p.circle_filled(*q, ww / 2.0, self.c);
+        }
+        self.p.add(Shape::line(v, Stroke::new(ww, self.c)));
+    }
+    fn fill(&self, pts: &[(f32, f32)], col: Color32) {
+        let v: Vec<Pos2> = pts.iter().map(|&(x, y)| self.at(x, y)).collect();
+        self.p.add(Shape::convex_polygon(v, col, Stroke::NONE));
+    }
+    fn dot(&self, x: f32, y: f32, r: f32) {
+        self.p.circle_filled(self.at(x, y), r * self.k, self.c);
+    }
+    fn ring(&self, x: f32, y: f32, r: f32, w: f32) {
+        self.p.circle_stroke(self.at(x, y), r * self.k, Stroke::new(self.w(w), self.c));
+    }
+    fn rect(&self, x0: f32, y0: f32, x1: f32, y1: f32) -> Rect {
+        Rect::from_min_max(self.at(x0, y0), self.at(x1, y1))
+    }
+    fn rrect_fill(&self, x0: f32, y0: f32, x1: f32, y1: f32, r: f32, col: Color32) {
+        self.p.rect_filled(self.rect(x0, y0, x1, y1), r * self.k, col);
+    }
+    fn rrect_line(&self, x0: f32, y0: f32, x1: f32, y1: f32, r: f32, w: f32) {
+        self.p.rect_stroke(self.rect(x0, y0, x1, y1), r * self.k, Stroke::new(self.w(w), self.c));
+    }
+    /// Arco de circunferencia (ángulos en radianes).
+    fn arc(&self, cx: f32, cy: f32, r: f32, a0: f32, a1: f32, w: f32) {
+        let n = 16;
+        let pts: Vec<(f32, f32)> = (0..=n)
+            .map(|i| {
+                let a = a0 + (a1 - a0) * i as f32 / n as f32;
+                (cx + r * a.cos(), cy + r * a.sin())
+            })
+            .collect();
+        self.path(&pts, w, false);
+    }
+}
+
 /// Dibuja `icon` dentro de `r` con el color `c`.
 pub fn paint(p: &Painter, r: Rect, icon: Icon, c: Color32) {
-    // Coordenadas relativas (0..1) dentro del cuadrado del icono.
     let s = r.width().min(r.height());
-    let o = r.center() - vec2(s, s) / 2.0;
-    let at = |x: f32, y: f32| -> Pos2 { o + vec2(x * s, y * s) };
-    let st = Stroke::new(s * 0.085, c);
-    let thin = Stroke::new(s * 0.06, c);
-    let line = |a: (f32, f32), b: (f32, f32)| p.line_segment([at(a.0, a.1), at(b.0, b.1)], st);
-    let poly = |pts: &[(f32, f32)], closed: bool, fill: Color32, stroke: Stroke| {
-        let pts: Vec<Pos2> = pts.iter().map(|&(x, y)| at(x, y)).collect();
-        if closed {
-            p.add(Shape::convex_polygon(pts, fill, stroke));
-        } else {
-            p.add(Shape::line(pts, stroke));
-        }
-    };
-    let rect = |x0: f32, y0: f32, x1: f32, y1: f32| Rect::from_min_max(at(x0, y0), at(x1, y1));
+    let pen = Pen { p, o: r.center() - vec2(s, s) / 2.0, k: s / 24.0, c };
+    let soft = c.gamma_multiply(0.45);
+    const W: f32 = 1.9;
 
     match icon {
         Icon::Move => {
-            line((0.5, 0.12), (0.5, 0.88));
-            line((0.12, 0.5), (0.88, 0.5));
-            for (a, b, d) in [((0.5, 0.12), (0.38, 0.26), (0.62, 0.26)), ((0.5, 0.88), (0.38, 0.74), (0.62, 0.74)), ((0.12, 0.5), (0.26, 0.38), (0.26, 0.62)), ((0.88, 0.5), (0.74, 0.38), (0.74, 0.62))] {
-                poly(&[a, b, d], true, c, Stroke::NONE);
-            }
+            pen.line((12.0, 3.0), (12.0, 21.0), W);
+            pen.line((3.0, 12.0), (21.0, 12.0), W);
+            pen.path(&[(9.0, 6.0), (12.0, 3.0), (15.0, 6.0)], W, false);
+            pen.path(&[(9.0, 18.0), (12.0, 21.0), (15.0, 18.0)], W, false);
+            pen.path(&[(6.0, 9.0), (3.0, 12.0), (6.0, 15.0)], W, false);
+            pen.path(&[(18.0, 9.0), (21.0, 12.0), (18.0, 15.0)], W, false);
         }
         Icon::Marquee => {
-            let pts = [at(0.18, 0.2), at(0.82, 0.2), at(0.82, 0.8), at(0.18, 0.8), at(0.18, 0.2)];
-            p.extend(Shape::dashed_line(&pts, thin, s * 0.1, s * 0.07));
+            // Rectángulo de trazos con esquinas marcadas
+            for (a, b) in [
+                ((4.0, 4.0), (7.0, 4.0)),
+                ((10.5, 4.0), (13.5, 4.0)),
+                ((17.0, 4.0), (20.0, 4.0)),
+                ((4.0, 20.0), (7.0, 20.0)),
+                ((10.5, 20.0), (13.5, 20.0)),
+                ((17.0, 20.0), (20.0, 20.0)),
+                ((4.0, 7.0), (4.0, 7.0)),
+                ((4.0, 10.5), (4.0, 13.5)),
+                ((4.0, 17.0), (4.0, 17.0)),
+                ((20.0, 10.5), (20.0, 13.5)),
+                ((20.0, 7.0), (20.0, 7.0)),
+                ((20.0, 17.0), (20.0, 17.0)),
+            ] {
+                pen.line(a, b, W);
+            }
         }
         Icon::Crop => {
-            poly(&[(0.3, 0.1), (0.3, 0.7), (0.9, 0.7)], false, c, st);
-            poly(&[(0.1, 0.3), (0.7, 0.3), (0.7, 0.9)], false, c, st);
+            pen.path(&[(7.0, 2.5), (7.0, 17.0), (21.5, 17.0)], W, false);
+            pen.path(&[(2.5, 7.0), (17.0, 7.0), (17.0, 21.5)], W, false);
         }
         Icon::Brush => {
-            line((0.82, 0.14), (0.42, 0.56));
-            p.circle_filled(at(0.33, 0.66), s * 0.13, c);
-            poly(&[(0.24, 0.72), (0.12, 0.9), (0.32, 0.8)], true, c, Stroke::NONE);
+            // Mango, virola y pelo del pincel
+            pen.line((20.5, 3.5), (13.0, 11.0), 2.6);
+            pen.fill(&[(11.0, 10.0), (14.0, 13.0), (12.3, 14.7), (9.3, 11.7)], c);
+            pen.fill(&[(9.3, 11.7), (12.3, 14.7), (9.0, 19.0), (6.0, 20.5), (3.5, 21.0), (4.5, 17.5), (6.0, 15.0)], c);
         }
         Icon::Eraser => {
-            poly(&[(0.42, 0.2), (0.86, 0.5), (0.6, 0.86), (0.16, 0.56)], true, Color32::TRANSPARENT, st);
-            poly(&[(0.16, 0.56), (0.38, 0.71), (0.6, 0.86), (0.38, 0.71)], false, c, st);
-            poly(&[(0.27, 0.41), (0.71, 0.71)], false, c, thin);
+            // Goma inclinada en dos tonos
+            let a = (13.0, 3.5);
+            let b = (21.0, 11.5);
+            let m1 = (9.0, 7.5);
+            let m2 = (17.0, 15.5);
+            let d1 = (3.5, 13.0);
+            let d2 = (11.5, 21.0);
+            pen.fill(&[a, b, m2, m1], c);
+            pen.fill(&[m1, m2, d2, d1], soft);
+            pen.path(&[a, b, d2, d1], 1.4, true);
+            pen.line((11.5, 21.0), (20.5, 21.0), 1.4);
         }
         Icon::Fill => {
-            poly(&[(0.42, 0.14), (0.78, 0.48), (0.48, 0.82), (0.14, 0.5)], true, Color32::TRANSPARENT, st);
-            poly(&[(0.14, 0.5), (0.78, 0.48), (0.48, 0.82)], true, c, Stroke::NONE);
-            p.circle_filled(at(0.84, 0.74), s * 0.09, c);
+            // Cubo inclinado con gota
+            pen.path(&[(10.0, 3.5), (18.5, 12.0), (11.5, 19.0), (3.0, 10.5)], W, true);
+            pen.fill(&[(3.0, 10.5), (18.5, 12.0), (11.5, 19.0)], c);
+            pen.line((8.0, 5.5), (5.0, 2.5), W);
+            pen.fill(&[(20.0, 14.0), (22.0, 18.0), (18.0, 18.0)], c);
+            pen.dot(20.0, 18.6, 2.0);
         }
         Icon::Gradient => {
-            let r0 = rect(0.14, 0.24, 0.86, 0.76);
-            for i in 0..6 {
-                let t = i as f32 / 6.0;
-                let a = (40.0 + 215.0 * t) as u8;
-                let seg = Rect::from_min_max(pos2(r0.left() + r0.width() * t, r0.top()), pos2(r0.left() + r0.width() * (t + 1.0 / 6.0), r0.bottom()));
-                p.rect_filled(seg, 0.0, c.gamma_multiply(a as f32 / 255.0));
+            let r0 = pen.rect(3.0, 5.0, 21.0, 19.0);
+            let n = 12;
+            for i in 0..n {
+                let t0 = i as f32 / n as f32;
+                let t1 = (i + 1) as f32 / n as f32;
+                let seg = Rect::from_min_max(
+                    egui::pos2(r0.left() + r0.width() * t0, r0.top()),
+                    egui::pos2(r0.left() + r0.width() * t1 + 0.5, r0.bottom()),
+                );
+                p.rect_filled(seg, 0.0, c.gamma_multiply(0.08 + 0.92 * t0));
             }
-            p.rect_stroke(r0, s * 0.06, thin);
+            pen.rrect_line(3.0, 5.0, 21.0, 19.0, 2.5, 1.6);
         }
         Icon::Shape => {
-            p.rect_stroke(rect(0.12, 0.14, 0.6, 0.6), 0.0, st);
-            p.circle_filled(at(0.64, 0.64), s * 0.24, c);
+            pen.rrect_line(3.0, 3.0, 14.0, 14.0, 1.5, W);
+            pen.dot(15.5, 15.5, 6.0);
         }
         Icon::Picker => {
-            line((0.2, 0.8), (0.62, 0.38));
-            p.circle_filled(at(0.72, 0.28), s * 0.15, c);
-            p.circle_filled(at(0.17, 0.83), s * 0.05, c);
+            // Cuentagotas: bulbo, anillo y tubo
+            pen.dot(17.5, 6.5, 3.8);
+            pen.line((12.5, 8.0), (16.0, 11.5), 2.4);
+            pen.line((14.0, 9.8), (5.5, 18.3), 2.0);
+            pen.line((5.5, 18.3), (3.5, 20.5), 1.4);
         }
         Icon::Hand => {
-            for (x, top) in [(0.3, 0.3), (0.44, 0.18), (0.58, 0.2), (0.72, 0.32)] {
-                p.line_segment([at(x, top), at(x, 0.58)], Stroke::new(s * 0.1, c));
+            // Palma y dedos como cápsulas
+            for (x, top) in [(7.5, 7.5), (10.5, 4.5), (13.5, 5.0), (16.5, 7.5)] {
+                pen.line((x, top), (x, 13.0), 2.6);
             }
-            p.rect_filled(rect(0.25, 0.5, 0.77, 0.84), s * 0.14, c);
-            line((0.22, 0.48), (0.14, 0.38));
+            pen.fill(&[(6.2, 12.0), (17.8, 12.0), (17.6, 16.0), (15.0, 20.5), (9.0, 20.5), (6.0, 16.5)], c);
+            pen.line((4.0, 11.5), (7.0, 15.5), 2.6);
         }
         Icon::Zoom => {
-            p.circle_stroke(at(0.42, 0.42), s * 0.25, st);
-            p.line_segment([at(0.6, 0.6), at(0.86, 0.86)], Stroke::new(s * 0.13, c));
+            pen.ring(10.0, 10.0, 6.5, W);
+            pen.line((15.0, 15.0), (20.5, 20.5), 2.8);
+            pen.line((7.0, 10.0), (13.0, 10.0), 1.6);
+            pen.line((10.0, 7.0), (10.0, 13.0), 1.6);
         }
         Icon::Eye | Icon::EyeOff => {
-            let top: Vec<Pos2> = (0..=12).map(|i| { let t = i as f32 / 12.0; at(0.1 + 0.8 * t, 0.5 - 0.26 * (std::f32::consts::PI * t).sin()) }).collect();
-            let bot: Vec<Pos2> = (0..=12).map(|i| { let t = i as f32 / 12.0; at(0.1 + 0.8 * t, 0.5 + 0.26 * (std::f32::consts::PI * t).sin()) }).collect();
-            p.add(Shape::line(top, thin));
-            p.add(Shape::line(bot, thin));
+            let top: Vec<(f32, f32)> = (0..=14).map(|i| {
+                let t = i as f32 / 14.0;
+                (2.5 + 19.0 * t, 12.0 - 6.0 * (PI * t).sin())
+            }).collect();
+            let bot: Vec<(f32, f32)> = (0..=14).map(|i| {
+                let t = i as f32 / 14.0;
+                (2.5 + 19.0 * t, 12.0 + 6.0 * (PI * t).sin())
+            }).collect();
+            pen.path(&top, 1.6, false);
+            pen.path(&bot, 1.6, false);
             if icon == Icon::Eye {
-                p.circle_filled(at(0.5, 0.5), s * 0.13, c);
+                pen.dot(12.0, 12.0, 3.2);
             } else {
-                line((0.15, 0.85), (0.85, 0.15));
+                pen.line((4.0, 20.0), (20.0, 4.0), 1.8);
             }
         }
         Icon::Lock => {
-            p.rect_filled(rect(0.24, 0.46, 0.76, 0.86), s * 0.06, c);
-            let arc: Vec<Pos2> = (0..=10).map(|i| { let a = std::f32::consts::PI * (i as f32 / 10.0); at(0.5 - 0.17 * a.cos(), 0.46 - 0.24 * a.sin()) }).collect();
-            p.add(Shape::line(arc, st));
+            pen.rrect_fill(5.0, 11.0, 19.0, 21.0, 2.0, c);
+            pen.arc(12.0, 11.0, 4.5, PI, TAU, 2.2);
+            pen.line((7.5, 11.0), (7.5, 11.0), 2.2);
+            pen.line((16.5, 11.0), (16.5, 11.0), 2.2);
         }
         Icon::Plus => {
-            line((0.5, 0.18), (0.5, 0.82));
-            line((0.18, 0.5), (0.82, 0.5));
+            pen.line((12.0, 5.0), (12.0, 19.0), W);
+            pen.line((5.0, 12.0), (19.0, 12.0), W);
         }
         Icon::Duplicate => {
-            p.rect_stroke(rect(0.14, 0.14, 0.62, 0.62), s * 0.05, st);
-            p.rect_filled(rect(0.38, 0.38, 0.86, 0.86), s * 0.05, c);
+            pen.rrect_line(3.5, 3.5, 14.5, 14.5, 2.0, 1.7);
+            pen.rrect_fill(9.5, 9.5, 20.5, 20.5, 2.0, c);
         }
         Icon::Trash => {
-            line((0.16, 0.24), (0.84, 0.24));
-            line((0.4, 0.14), (0.6, 0.14));
-            poly(&[(0.24, 0.3), (0.76, 0.3), (0.7, 0.88), (0.3, 0.88)], true, Color32::TRANSPARENT, st);
+            pen.line((4.0, 6.5), (20.0, 6.5), W);
+            pen.path(&[(9.0, 6.5), (9.5, 3.5), (14.5, 3.5), (15.0, 6.5)], 1.6, false);
+            pen.path(&[(6.0, 6.5), (7.2, 20.5), (16.8, 20.5), (18.0, 6.5)], W, false);
+            pen.line((10.0, 10.0), (10.3, 17.0), 1.4);
+            pen.line((14.0, 10.0), (13.7, 17.0), 1.4);
         }
         Icon::Merge => {
-            line((0.5, 0.12), (0.5, 0.62));
-            poly(&[(0.3, 0.46), (0.5, 0.68), (0.7, 0.46)], false, c, st);
-            line((0.16, 0.84), (0.84, 0.84));
+            pen.line((12.0, 3.5), (12.0, 14.5), W);
+            pen.path(&[(7.5, 10.5), (12.0, 15.0), (16.5, 10.5)], W, false);
+            pen.line((4.5, 20.0), (19.5, 20.0), W);
         }
-        Icon::Up | Icon::Down => {
-            let (a, b) = if icon == Icon::Up { (0.24, 0.76) } else { (0.76, 0.24) };
-            line((0.5, a), (0.5, b));
-            poly(&[(0.26, 0.5), (0.5, a), (0.74, 0.5)], false, c, st);
+        Icon::Up => {
+            pen.line((12.0, 19.0), (12.0, 5.5), W);
+            pen.path(&[(6.5, 10.5), (12.0, 5.0), (17.5, 10.5)], W, false);
+        }
+        Icon::Down => {
+            pen.line((12.0, 5.0), (12.0, 18.5), W);
+            pen.path(&[(6.5, 13.5), (12.0, 19.0), (17.5, 13.5)], W, false);
         }
         Icon::Swap => {
-            poly(&[(0.2, 0.36), (0.8, 0.36), (0.62, 0.2)], false, c, thin);
-            poly(&[(0.8, 0.64), (0.2, 0.64), (0.38, 0.8)], false, c, thin);
+            pen.arc(12.0, 12.0, 7.0, -PI * 0.95, -PI * 0.05, 1.8);
+            pen.path(&[(16.0, 7.5), (19.0, 11.0), (21.5, 7.0)], 1.8, false);
+            pen.arc(12.0, 12.0, 7.0, PI * 0.05, PI * 0.95, 1.8);
+            pen.path(&[(8.0, 16.5), (5.0, 13.0), (2.5, 17.0)], 1.8, false);
         }
         Icon::Reset => {
-            p.rect_filled(rect(0.12, 0.12, 0.6, 0.6), s * 0.04, Color32::BLACK);
-            p.rect_stroke(rect(0.12, 0.12, 0.6, 0.6), s * 0.04, thin);
-            p.rect_filled(rect(0.4, 0.4, 0.88, 0.88), s * 0.04, Color32::WHITE);
-            p.rect_stroke(rect(0.4, 0.4, 0.88, 0.88), s * 0.04, thin);
+            pen.rrect_fill(3.0, 3.0, 14.0, 14.0, 1.5, Color32::BLACK);
+            pen.rrect_line(3.0, 3.0, 14.0, 14.0, 1.5, 1.3);
+            pen.rrect_fill(10.0, 10.0, 21.0, 21.0, 1.5, Color32::WHITE);
+            pen.rrect_line(10.0, 10.0, 21.0, 21.0, 1.5, 1.3);
         }
         Icon::Close => {
-            line((0.25, 0.25), (0.75, 0.75));
-            line((0.75, 0.25), (0.25, 0.75));
+            pen.line((6.5, 6.5), (17.5, 17.5), W);
+            pen.line((17.5, 6.5), (6.5, 17.5), W);
         }
         Icon::Sun => {
-            p.circle_filled(at(0.5, 0.5), s * 0.17, c);
+            pen.dot(12.0, 12.0, 4.2);
             for i in 0..8 {
-                let a = i as f32 * std::f32::consts::TAU / 8.0;
-                let (cs, sn) = (a.cos(), a.sin());
-                p.line_segment([at(0.5 + 0.28 * cs, 0.5 + 0.28 * sn), at(0.5 + 0.4 * cs, 0.5 + 0.4 * sn)], thin);
+                let a = i as f32 * TAU / 8.0;
+                pen.line((12.0 + 7.2 * a.cos(), 12.0 + 7.2 * a.sin()), (12.0 + 9.3 * a.cos(), 12.0 + 9.3 * a.sin()), 1.7);
             }
         }
         Icon::HueSat => {
-            for i in 0..12 {
-                let a0 = i as f32 * std::f32::consts::TAU / 12.0;
-                let a1 = a0 + std::f32::consts::TAU / 12.0;
-                let col = egui::ecolor::Hsva::new(i as f32 / 12.0, 0.75, 0.95, 1.0);
-                poly(&[(0.5, 0.5), (0.5 + 0.38 * a0.cos(), 0.5 + 0.38 * a0.sin()), (0.5 + 0.38 * a1.cos(), 0.5 + 0.38 * a1.sin())], true, col.into(), Stroke::NONE);
+            let n = 24;
+            for i in 0..n {
+                let a0 = i as f32 * TAU / n as f32;
+                let a1 = a0 + TAU / n as f32 + 0.02;
+                let col: Color32 = egui::ecolor::Hsva::new(i as f32 / n as f32, 0.8, 0.95, 1.0).into();
+                pen.fill(&[(12.0, 12.0), (12.0 + 9.0 * a0.cos(), 12.0 + 9.0 * a0.sin()), (12.0 + 9.0 * a1.cos(), 12.0 + 9.0 * a1.sin())], col);
             }
+            pen.p.circle_filled(pen.at(12.0, 12.0), 3.2 * pen.k, Color32::from_gray(235));
         }
         Icon::Posterize => {
-            for (i, f) in [0.35_f32, 0.6, 0.85].iter().enumerate() {
-                let x0 = 0.14 + i as f32 * 0.24;
-                p.rect_filled(rect(x0, 0.86 - 0.7 * f, x0 + 0.2, 0.86), 0.0, c);
+            for (i, h) in [6.0_f32, 10.5, 15.0].iter().enumerate() {
+                let x0 = 3.5 + i as f32 * 6.0;
+                pen.rrect_fill(x0, 20.5 - h, x0 + 5.0, 20.5, 1.0, c);
             }
         }
         Icon::Threshold => {
-            p.circle_stroke(at(0.5, 0.5), s * 0.36, thin);
-            let half: Vec<Pos2> = (0..=12).map(|i| { let a = -std::f32::consts::FRAC_PI_2 + std::f32::consts::PI * (i as f32 / 12.0); at(0.5 + 0.36 * a.cos(), 0.5 + 0.36 * a.sin()) }).collect();
-            p.add(Shape::convex_polygon(half, c, Stroke::NONE));
+            pen.ring(12.0, 12.0, 8.5, 1.7);
+            let half: Vec<(f32, f32)> = (0..=16).map(|i| {
+                let a = -PI / 2.0 + PI * i as f32 / 16.0;
+                (12.0 + 8.5 * a.cos(), 12.0 + 8.5 * a.sin())
+            }).collect();
+            pen.fill(&half, c);
         }
         Icon::Invert => {
-            p.rect_filled(rect(0.14, 0.14, 0.5, 0.86), 0.0, c);
-            p.rect_stroke(rect(0.14, 0.14, 0.86, 0.86), 0.0, thin);
+            pen.rrect_line(3.5, 3.5, 20.5, 20.5, 3.0, 1.7);
+            pen.fill(&[(3.5, 20.5), (20.5, 3.5), (20.5, 20.5)], c);
         }
         Icon::Gray => {
-            for (i, g) in [60u8, 130, 200].iter().enumerate() {
-                let y0 = 0.14 + i as f32 * 0.24;
-                p.rect_filled(rect(0.14, y0, 0.86, y0 + 0.2), 0.0, Color32::from_gray(*g));
+            for (i, g) in [70u8, 140, 215].iter().enumerate() {
+                let y0 = 3.5 + i as f32 * 6.0;
+                pen.rrect_fill(3.5, y0, 20.5, y0 + 5.0, 1.0, Color32::from_gray(*g));
             }
         }
         Icon::Sepia => {
-            for (i, col) in [(94u8, 64u8, 38u8), (160, 120, 80), (222, 196, 150)].iter().enumerate() {
-                let y0 = 0.14 + i as f32 * 0.24;
-                p.rect_filled(rect(0.14, y0, 0.86, y0 + 0.2), 0.0, Color32::from_rgb(col.0, col.1, col.2));
+            for (i, (r_, g, b)) in [(96u8, 62u8, 36u8), (164, 122, 80), (226, 198, 152)].iter().enumerate() {
+                let y0 = 3.5 + i as f32 * 6.0;
+                pen.rrect_fill(3.5, y0, 20.5, y0 + 5.0, 1.0, Color32::from_rgb(*r_, *g, *b));
             }
         }
         Icon::Blur => {
-            for (rr, a) in [(0.4, 0.2), (0.3, 0.4), (0.2, 1.0)] {
-                p.circle_filled(at(0.5, 0.5), s * rr, c.gamma_multiply(a));
+            for (rr, a) in [(9.0, 0.15), (7.0, 0.3), (5.0, 0.55), (3.2, 1.0)] {
+                pen.p.circle_filled(pen.at(12.0, 12.0), rr * pen.k, c.gamma_multiply(a));
             }
         }
         Icon::Sharpen => {
-            poly(&[(0.5, 0.12), (0.86, 0.84), (0.14, 0.84)], true, Color32::TRANSPARENT, st);
-            line((0.5, 0.36), (0.5, 0.64));
+            pen.path(&[(12.0, 3.0), (21.0, 20.0), (3.0, 20.0)], W, true);
+            pen.line((12.0, 9.5), (12.0, 14.5), W);
+            pen.dot(12.0, 17.3, 1.1);
         }
     }
+}
+
+/// Logotipo de Photocraft dibujado con el pintor de la interfaz.
+pub fn paint_logo(p: &Painter, r: Rect) {
+    let s = r.width().min(r.height());
+    let k = s / 24.0;
+    let o = r.center() - vec2(s, s) / 2.0;
+    let at = |x: f32, y: f32| o + vec2(x * k, y * k);
+    p.rect_filled(r, 5.5 * k, crate::theme::ACCENT);
+    let violet = Color32::from_rgb(139, 92, 246);
+    p.add(Shape::convex_polygon(vec![at(24.0, 0.0), at(24.0, 24.0), at(0.0, 24.0)], violet.gamma_multiply(0.6), Stroke::NONE));
+    p.circle_filled(at(16.5, 7.5), 2.6 * k, Color32::WHITE);
+    p.add(Shape::convex_polygon(vec![at(3.5, 19.5), at(10.0, 10.5), at(16.0, 19.5)], Color32::WHITE, Stroke::NONE));
+    p.add(Shape::convex_polygon(vec![at(11.0, 19.5), at(15.5, 13.5), at(20.5, 19.5)], Color32::from_white_alpha(190), Stroke::NONE));
 }
 
 /// Botón cuadrado con icono. `selected` lo resalta en azul.
 pub fn button(ui: &mut Ui, icon: Icon, size: f32, selected: bool, enabled: bool, tooltip: &str) -> Response {
     let sense = if enabled { Sense::click() } else { Sense::hover() };
     let (rect, resp) = ui.allocate_exact_size(vec2(size, size), sense);
-    let v = ui.visuals();
     let bg = if selected {
         crate::theme::ACCENT
     } else if enabled && resp.hovered() {
-        v.widgets.hovered.weak_bg_fill
+        ui.visuals().widgets.hovered.weak_bg_fill
     } else {
         Color32::TRANSPARENT
     };
     ui.painter().rect_filled(rect, 6.0, bg);
     let fg = if !enabled {
-        crate::theme::MUTED.gamma_multiply(0.5)
+        crate::theme::MUTED.gamma_multiply(0.45)
     } else if selected {
         Color32::WHITE
     } else {
         crate::theme::TEXT
     };
-    paint(ui.painter(), rect.shrink(size * 0.2), icon, fg);
+    paint(ui.painter(), rect.shrink(size * 0.17), icon, fg);
     resp.on_hover_text(tooltip)
 }

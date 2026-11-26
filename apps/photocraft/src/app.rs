@@ -108,7 +108,7 @@ enum Pending {
 
 enum Dialog {
     NewDoc { w: u32, h: u32, transparent: bool },
-    Adjust { adj: Adjustment, original: RgbaImage },
+    Adjust { adj: Adjustment, original: RgbaImage, layer: usize },
     Resize { w: u32, h: u32, keep: bool },
     Discard(Pending),
     Shortcuts,
@@ -197,6 +197,10 @@ pub struct PhotocraftApp {
     hover_px: Option<(u32, u32)>,
     allow_close: bool,
     title: String,
+    /// Sin diálogos del sistema ni archivos de recuperación (pruebas automáticas).
+    headless: bool,
+    /// Errores internos capturados durante la sesión.
+    pub internal_errors: u32,
 }
 
 fn tex_options() -> TextureOptions {
@@ -234,7 +238,20 @@ fn rect_between(a: (f32, f32), b: (f32, f32), w: u32, h: u32) -> IRect {
 
 impl PhotocraftApp {
     pub fn new(cc: &eframe::CreationContext<'_>, path: Option<PathBuf>) -> Self {
-        theme::apply(&cc.egui_ctx);
+        Self::create(&cc.egui_ctx, path)
+    }
+
+    /// App sin ventana para pruebas automáticas.
+    #[cfg(test)]
+    pub fn headless(ctx: &egui::Context, doc: Document) -> Self {
+        let mut app = Self::create(ctx, None);
+        app.doc = doc;
+        app.headless = true;
+        app
+    }
+
+    fn create(ctx: &egui::Context, path: Option<PathBuf>) -> Self {
+        theme::apply(ctx);
         let mut status = String::from("Listo");
         let doc = match path.as_deref().map(project::open) {
             Some(Ok(d)) => d,
@@ -276,7 +293,32 @@ impl PhotocraftApp {
             hover_px: None,
             allow_close: false,
             title: String::new(),
+            headless: false,
+            internal_errors: 0,
         }
+    }
+
+    fn file_dialog(&self) -> Option<rfd::FileDialog> {
+        (!self.headless).then(rfd::FileDialog::new)
+    }
+
+    fn set_tool(&mut self, t: Tool) {
+        if t == self.tool {
+            return;
+        }
+        // Termina cualquier arrastre a medias de la herramienta anterior.
+        self.stroking = false;
+        self.drag_from = None;
+        self.move_drag = None;
+        if t != Tool::Crop {
+            self.crop_rect = None;
+        }
+        self.tool = t;
+    }
+
+    /// Hay una acción de ratón a medias sobre el lienzo.
+    fn busy(&self) -> bool {
+        self.stroking || self.move_drag.is_some() || self.drag_from.is_some()
     }
 
     fn doc_name(&self) -> String {
@@ -331,7 +373,7 @@ impl PhotocraftApp {
 
     fn open(&mut self, path: Option<PathBuf>) {
         let path = path.or_else(|| {
-            rfd::FileDialog::new()
+            self.file_dialog()?
                 .set_title("Abrir")
                 .add_filter("Imágenes y proyectos", &["png", "jpg", "jpeg", "xpc"])
                 .pick_file()
@@ -347,10 +389,10 @@ impl PhotocraftApp {
     }
 
     fn import_layer(&mut self) {
-        let Some(path) = rfd::FileDialog::new()
+        let Some(path) = self.file_dialog().and_then(|d| d
             .set_title("Importar como capa")
             .add_filter("Imágenes", &["png", "jpg", "jpeg"])
-            .pick_file()
+            .pick_file())
         else {
             return;
         };
@@ -371,11 +413,13 @@ impl PhotocraftApp {
             Some(p) if !ask => Some(p),
             _ => {
                 let stem = self.doc.path.as_ref().and_then(|p| p.file_stem()).map(|s| s.to_string_lossy().into_owned());
-                rfd::FileDialog::new()
-                    .set_title("Guardar proyecto")
-                    .add_filter("Proyecto de Photocraft", &["xpc"])
-                    .set_file_name(format!("{}.xpc", stem.unwrap_or_else(|| "sin título".into())))
-                    .save_file()
+                self.file_dialog()
+                    .and_then(|d| {
+                        d.set_title("Guardar proyecto")
+                            .add_filter("Proyecto de Photocraft", &["xpc"])
+                            .set_file_name(format!("{}.xpc", stem.unwrap_or_else(|| "sin título".into())))
+                            .save_file()
+                    })
                     .map(|p| if project::is_project(&p) { p } else { p.with_extension("xpc") })
             }
         };
@@ -396,12 +440,12 @@ impl PhotocraftApp {
 
     fn export(&mut self) {
         let stem = self.doc.path.as_ref().and_then(|p| p.file_stem()).map(|s| s.to_string_lossy().into_owned());
-        let Some(mut path) = rfd::FileDialog::new()
+        let Some(mut path) = self.file_dialog().and_then(|d| d
             .set_title("Exportar imagen")
             .add_filter("PNG", &["png"])
             .add_filter("JPEG", &["jpg", "jpeg"])
             .set_file_name(format!("{}.png", stem.unwrap_or_else(|| "imagen".into())))
-            .save_file()
+            .save_file())
         else {
             return;
         };
@@ -453,7 +497,7 @@ impl PhotocraftApp {
         let original = self.doc.active_layer().pixels.clone();
         self.doc.active_layer().pixels = self.adjusted(&adj, &original);
         self.doc.mark_all_dirty();
-        self.dialog = Some(Dialog::Adjust { adj, original });
+        self.dialog = Some(Dialog::Adjust { adj, original, layer: self.doc.active });
     }
 
     fn fill_area(&mut self, c: [u8; 4]) {
@@ -531,7 +575,7 @@ impl PhotocraftApp {
         let typing = ctx.wants_keyboard_input();
         let hit = |m: Modifiers, k: Key| ctx.input_mut(|i| i.consume_shortcut(&KeyboardShortcut::new(m, k)));
         // Mientras se escribe en un campo, Ctrl+Z/A/D/I son del campo de texto.
-        if !typing {
+        if !typing && !self.busy() {
             if hit(cmd_shift, Key::Z) || hit(cmd, Key::Y) {
                 self.redo();
             } else if hit(cmd, Key::Z) {
@@ -595,7 +639,7 @@ impl PhotocraftApp {
             }
             for t in Tool::ALL {
                 if i.key_pressed(t.key()) {
-                    self.tool = t;
+                    actions.push(t.key());
                 }
             }
             for k in [Key::X, Key::D] {
@@ -605,6 +649,10 @@ impl PhotocraftApp {
             }
         });
         for k in actions {
+            if let Some(t) = Tool::ALL.into_iter().find(|t| t.key() == k) {
+                self.set_tool(t);
+                continue;
+            }
             match k {
                 Key::X => self.swap_colors(),
                 Key::D => self.reset_colors(),
@@ -624,7 +672,8 @@ impl PhotocraftApp {
 
     fn menu_bar(&mut self, ui: &mut egui::Ui) {
         egui::menu::bar(ui, |ui| {
-            ui.label(RichText::new("Xp").strong().color(theme::ACCENT_HOVER));
+            let (r, _) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
+            icons::paint_logo(ui.painter(), r);
             ui.menu_button("Archivo", |ui| {
                 if ui.button("Nuevo…            Ctrl+N").clicked() {
                     ui.close_menu();
@@ -927,7 +976,7 @@ impl PhotocraftApp {
                 }
                 let tip = format!("{} ({:?})", t.label(), t.key());
                 if icons::button(ui, t.icon(), 34.0, self.tool == t, true, &tip).clicked() {
-                    self.tool = t;
+                    self.set_tool(t);
                 }
             }
             ui.add_space(10.0);
@@ -1033,7 +1082,9 @@ impl PhotocraftApp {
             .iter()
             .enumerate()
             .map(|(i, l)| {
-                let t = image::imageops::thumbnail(&l.pixels, 48, (48 * self.doc.height / self.doc.width.max(1)).clamp(1, 48));
+                let (lw, lh) = l.pixels.dimensions();
+                let k = 48.0 / lw.max(lh).max(1) as f32;
+                let t = image::imageops::thumbnail(&l.pixels, ((lw as f32 * k).round() as u32).max(1), ((lh as f32 * k).round() as u32).max(1));
                 let (w, h) = t.dimensions();
                 let mut out = Vec::with_capacity((w * h * 4) as usize);
                 for (x, y, p) in t.enumerate_pixels() {
@@ -1083,6 +1134,9 @@ impl PhotocraftApp {
             self.doc.mark_all_dirty();
         }
 
+        if self.renaming.is_some_and(|i| i >= self.doc.layers.len()) {
+            self.renaming = None;
+        }
         // Lista de capas (la de arriba primero)
         let list_h = (ui.available_height() - 40.0).max(80.0);
         let mut select = None;
@@ -1429,6 +1483,9 @@ impl PhotocraftApp {
                         self.doc.checkpoint_layer();
                         self.move_drag = Some(MoveDrag { original: self.doc.active_layer().pixels.clone(), start: to_img(p), offset: (0, 0) });
                     }
+                if self.move_drag.as_ref().is_some_and(|md| md.original.dimensions() != (dw, dh)) {
+                    self.move_drag = None;
+                }
                 if let (Some(md), Some(p)) = (&mut self.move_drag, pointer) {
                     let ip = to_img(p);
                     let off = ((ip.0 - md.start.0).round() as i64, (ip.1 - md.start.1).round() as i64);
@@ -1575,7 +1632,13 @@ impl PhotocraftApp {
                         }
                     });
                 }
-                Dialog::Adjust { adj, original } => {
+                Dialog::Adjust { adj, original, layer } => {
+                    // Si la capa ya no existe o cambió de tamaño, se cierra sin tocar nada.
+                    if *layer >= self.doc.layers.len() || original.dimensions() != (self.doc.width, self.doc.height) {
+                        keep = false;
+                        return;
+                    }
+                    self.doc.active = *layer;
                     let before = *adj;
                     match adj {
                         Adjustment::BrightnessContrast { brightness, contrast } => {
@@ -1801,6 +1864,51 @@ fn display_region(doc: &Document, r: IRect) -> ColorImage {
 
 impl eframe::App for PhotocraftApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.frame(ctx);
+    }
+}
+
+impl PhotocraftApp {
+    /// Un fotograma completo. Un fallo interno no cierra el programa: se guarda
+    /// una copia de recuperación del trabajo y se avisa.
+    pub fn frame(&mut self, ctx: &egui::Context) {
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.ui(ctx)));
+        if let Err(e) = result {
+            self.internal_errors += 1;
+            let what = e
+                .downcast_ref::<&str>()
+                .map(|s| s.to_string())
+                .or_else(|| e.downcast_ref::<String>().cloned())
+                .unwrap_or_else(|| "error desconocido".into());
+            self.recover(&what);
+        }
+    }
+
+    fn recover(&mut self, what: &str) {
+        // Deja el documento en un estado coherente y suelta cualquier acción a medias.
+        self.doc.repair();
+        self.stroking = false;
+        self.drag_from = None;
+        self.move_drag = None;
+        self.crop_rect = None;
+        self.renaming = None;
+        self.texture = None;
+        self.thumbs_rev = u64::MAX;
+        let mut msg = format!("Ha ocurrido un error interno ({what}). Puedes seguir trabajando.");
+        if !self.headless
+            && let Some(dir) = std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share/xispa-photocraft")) {
+                let file = dir.join("recuperado.xpc");
+                let saved = std::fs::create_dir_all(&dir).is_ok()
+                    && std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| project::save_project(&self.doc, &file).is_ok())).unwrap_or(false);
+                if saved {
+                    msg += &format!("\n\nSe ha guardado una copia de tu trabajo en:\n{}", file.display());
+                }
+            }
+        self.dialog = Some(Dialog::Error(msg));
+    }
+
+    fn ui(&mut self, ctx: &egui::Context) {
+        self.doc.repair();
         // Cerrar la ventana con cambios sin guardar pide confirmación.
         if ctx.input(|i| i.viewport().close_requested()) && self.doc.modified && !self.allow_close {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
@@ -1810,26 +1918,28 @@ impl eframe::App for PhotocraftApp {
         }
 
         let dropped: Option<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().find_map(|f| f.path.clone()));
-        if let Some(p) = dropped {
+        if let Some(p) = dropped.filter(|_| self.dialog.is_none()) {
             self.request(Pending::Open(Some(p)));
         }
+        // Con un diálogo abierto, el resto de la interfaz queda en pausa.
+        let free = self.dialog.is_none();
 
         self.shortcuts(ctx);
         self.refresh_thumbs(ctx);
 
-        egui::TopBottomPanel::top("menu").show(ctx, |ui| self.menu_bar(ui));
+        egui::TopBottomPanel::top("menu").show(ctx, |ui| ui.add_enabled_ui(free, |ui| self.menu_bar(ui)));
         egui::TopBottomPanel::top("opciones")
             .exact_height(38.0)
             .frame(egui::Frame::none().fill(theme::PANEL).inner_margin(egui::Margin::symmetric(10.0, 4.0)).stroke(Stroke::new(1.0_f32, theme::BORDER)))
-            .show(ctx, |ui| self.options_bar(ui));
+            .show(ctx, |ui| ui.add_enabled_ui(free, |ui| self.options_bar(ui)));
         egui::TopBottomPanel::bottom("estado").show(ctx, |ui| self.status_bar(ui));
-        egui::SidePanel::left("herramientas").exact_width(50.0).resizable(false).show(ctx, |ui| self.tools_panel(ui));
-        egui::SidePanel::right("paneles").default_width(300.0).min_width(270.0).max_width(420.0).show(ctx, |ui| self.side_panel(ui));
+        egui::SidePanel::left("herramientas").exact_width(50.0).resizable(false).show(ctx, |ui| ui.add_enabled_ui(free, |ui| self.tools_panel(ui)));
+        egui::SidePanel::right("paneles").default_width(300.0).min_width(270.0).max_width(420.0).show(ctx, |ui| ui.add_enabled_ui(free, |ui| self.side_panel(ui)));
         egui::CentralPanel::default()
             .frame(egui::Frame::none().fill(theme::BG))
             .show(ctx, |ui| {
                 ui.spacing_mut().item_spacing = Vec2::ZERO;
-                self.doc_tab(ui);
+                ui.add_enabled_ui(free, |ui| self.doc_tab(ui));
                 self.canvas(ui);
             });
 
@@ -1844,6 +1954,153 @@ impl eframe::App for PhotocraftApp {
         if title != self.title {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
             self.title = title;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui::{Event, MouseWheelUnit, PointerButton, RawInput};
+
+    /// Usa la interfaz completa al azar (clics, arrastres, teclas, rueda) y
+    /// comprueba que nunca hay errores internos ni documentos incoherentes.
+    fn monkey(seed: u64, frames: usize) {
+        let ctx = egui::Context::default();
+        let mut doc = Document::new(320, 200, false);
+        doc.add_layer();
+        let mut app = PhotocraftApp::headless(&ctx, doc);
+        let mut s = seed;
+        let mut rnd = |n: u32| {
+            s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            ((s >> 33) % n.max(1) as u64) as u32
+        };
+        let screen = Rect::from_min_size(Pos2::ZERO, vec2(1280.0, 800.0));
+        let mut pos = pos2(600.0, 400.0);
+        let mut down = false;
+        let tool_keys = [Key::V, Key::M, Key::C, Key::B, Key::E, Key::K, Key::G, Key::U, Key::I, Key::H, Key::Z];
+        for f in 0..frames {
+            let mut events = Vec::new();
+            let mut mods = Modifiers::NONE;
+            match rnd(20) {
+                // movimiento (la mayor parte del tiempo sobre el lienzo)
+                0..=7 => {
+                    let (x0, x1, y0) = if rnd(5) == 0 { (0.0, 1280.0, 24.0) } else { (60.0, 980.0, 100.0) };
+                    pos = pos2(x0 + rnd((x1 - x0) as u32) as f32, y0 + rnd(780 - y0 as u32) as f32);
+                    events.push(Event::PointerMoved(pos));
+                }
+                8..=10 => {
+                    down = !down;
+                    events.push(Event::PointerButton { pos, button: PointerButton::Primary, pressed: down, modifiers: mods });
+                }
+                11 => {
+                    let k = tool_keys[rnd(tool_keys.len() as u32) as usize];
+                    events.push(Event::Key { key: k, physical_key: None, pressed: true, repeat: false, modifiers: mods });
+                }
+                12 => {
+                    let k = [Key::Delete, Key::Enter, Key::Escape, Key::X, Key::D][rnd(5) as usize];
+                    events.push(Event::Key { key: k, physical_key: None, pressed: true, repeat: false, modifiers: mods });
+                }
+                13 => {
+                    mods = Modifiers::COMMAND;
+                    let k = [Key::Z, Key::Y, Key::A, Key::D, Key::I, Key::Num0, Key::Num1][rnd(7) as usize];
+                    events.push(Event::Key { key: k, physical_key: None, pressed: true, repeat: false, modifiers: mods });
+                }
+                14 => events.push(Event::Text(["[", "]", "+", "-"][rnd(4) as usize].into())),
+                15 => events.push(Event::MouseWheel { unit: MouseWheelUnit::Point, delta: vec2(0.0, rnd(200) as f32 - 100.0), modifiers: mods }),
+                16 => {
+                    // doble clic (renombrar capas, etc.)
+                    for pressed in [true, false, true, false] {
+                        events.push(Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: mods });
+                    }
+                    down = false;
+                }
+                17 => events.push(Event::PointerButton { pos, button: PointerButton::Secondary, pressed: rnd(2) == 0, modifiers: mods }),
+                _ => {}
+            }
+            let input = RawInput {
+                screen_rect: Some(screen),
+                time: Some(f as f64 / 30.0),
+                predicted_dt: 1.0 / 30.0,
+                modifiers: mods,
+                events,
+                ..Default::default()
+            };
+            let _ = ctx.run(input, |ctx| app.frame(ctx));
+            // Un diálogo de error indicaría un fallo interno capturado.
+            assert_eq!(app.internal_errors, 0, "error interno en el fotograma {f} (semilla {seed})");
+            let d = &app.doc;
+            assert!(d.active < d.layers.len());
+            for l in &d.layers {
+                assert_eq!(l.pixels.dimensions(), (d.width, d.height), "fotograma {f}");
+            }
+            // Cierra diálogos de vez en cuando para que la prueba siga usando el lienzo.
+            if app.dialog.is_some() && rnd(40) == 0 {
+                app.dialog = None;
+            }
+        }
+        // La prueba tiene que haber modificado la imagen de verdad muchas veces.
+        assert!(app.doc.revision > 50, "la prueba apenas ha editado (semilla {seed}, revisión {})", app.doc.revision);
+    }
+
+    #[test]
+    fn random_use_of_every_tool_has_no_errors() {
+        for seed in 1..=6 {
+            monkey(seed, 2500);
+        }
+    }
+
+    #[test]
+    fn each_tool_drag_on_canvas_works() {
+        let ctx = egui::Context::default();
+        let mut app = PhotocraftApp::headless(&ctx, Document::new(300, 200, true));
+        let screen = Rect::from_min_size(Pos2::ZERO, vec2(1280.0, 800.0));
+        let frame = |app: &mut PhotocraftApp, events: Vec<Event>, t: f64| {
+            let input = RawInput { screen_rect: Some(screen), time: Some(t), predicted_dt: 1.0 / 30.0, events, ..Default::default() };
+            let _ = ctx.run(input, |ctx| app.frame(ctx));
+        };
+        let mut t = 0.0;
+        for _ in 0..3 {
+            frame(&mut app, vec![], t);
+            t += 0.1;
+        }
+        for tool in Tool::ALL {
+            app.set_tool(tool);
+            let rev = app.doc.revision;
+            let a = pos2(450.0, 380.0);
+            let b = pos2(620.0, 470.0);
+            frame(&mut app, vec![Event::PointerMoved(a)], t);
+            t += 0.05;
+            frame(&mut app, vec![Event::PointerButton { pos: a, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::NONE }], t);
+            for k in 1..=10 {
+                t += 0.03;
+                let p = a + (b - a) * (k as f32 / 10.0);
+                frame(&mut app, vec![Event::PointerMoved(p)], t);
+            }
+            t += 0.05;
+            frame(&mut app, vec![Event::PointerButton { pos: b, button: PointerButton::Primary, pressed: false, modifiers: Modifiers::NONE }], t);
+            t += 0.5;
+            frame(&mut app, vec![], t);
+            assert_eq!(app.internal_errors, 0, "{tool:?}");
+            match tool {
+                Tool::Brush | Tool::Eraser | Tool::Gradient | Tool::Shape | Tool::Move => {
+                    // El borrador sobre transparente no cambia nada visible, pero sí se ejecuta.
+                    if tool != Tool::Eraser {
+                        assert!(app.doc.revision > rev, "{tool:?} no ha modificado la imagen");
+                    }
+                }
+                Tool::Marquee => assert!(app.doc.selection.is_some(), "la selección no se ha creado"),
+                Tool::Crop => assert!(app.crop_rect.is_some(), "no hay zona de recorte"),
+                _ => {}
+            }
+            if tool == Tool::Marquee {
+                app.doc.selection = None;
+            }
+            if tool == Tool::Crop {
+                let before = (app.doc.width, app.doc.height);
+                app.apply_crop();
+                assert_ne!((app.doc.width, app.doc.height), before);
+            }
         }
     }
 }

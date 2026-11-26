@@ -34,6 +34,26 @@ Editor de imágenes de Xispa Creative Suite, escrito desde cero en Rust con egui
 - Deshacer y rehacer (40 pasos).
 - Abre PNG y JPEG (también arrastrándolos a la ventana). Exporta PNG y JPEG. Guarda proyectos `.xpc` con todas las capas.
 
+## Iconos
+
+Todos los iconos, incluido el de la aplicación, están diseñados para Photocraft y se dibujan en código (`src/icons.rs` y `src/logo.rs`); no se usa ningún archivo de imagen externo.
+
+## Fiabilidad
+
+- Mientras hay un diálogo abierto, el resto de la interfaz queda en pausa.
+- Cambiar de herramienta termina cualquier arrastre a medias, y no se puede deshacer en mitad de un trazo.
+- El documento se revisa en cada fotograma para que ninguna capa quede con un tamaño distinto al del lienzo.
+- Si aun así hubiera un error interno, el programa no se cierra: guarda una copia en `~/.local/share/xispa-photocraft/recuperado.xpc` y avisa.
+- Las pruebas automáticas aplican miles de operaciones al azar al documento y usan la interfaz completa sin ventana (clics, arrastres, teclas y rueda) durante 15 000 fotogramas con todas las herramientas.
+
+## Instalar
+
+```sh
+cargo build --release
+./target/release/xispa-photocraft --install     # programa, icono y acceso en el menú
+xispa-photocraft --uninstall                   # lo quita (no toca tus archivos)
+```
+
 ## Compilar y ejecutar
 
 ```sh

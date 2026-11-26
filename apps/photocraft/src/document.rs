@@ -253,6 +253,43 @@ impl Document {
         }
     }
 
+    /// Corrige cualquier incoherencia (capas de otro tamaño, índices fuera de
+    /// rango, selección fuera del lienzo) para que nada pueda fallar después.
+    pub fn repair(&mut self) {
+        if self.width == 0 || self.height == 0 {
+            self.width = self.width.max(1);
+            self.height = self.height.max(1);
+        }
+        if self.layers.is_empty() {
+            self.layers.push(Layer::new("Fondo", self.width, self.height, Rgba([255, 255, 255, 255])));
+        }
+        let (w, h) = (self.width, self.height);
+        let mut fixed = false;
+        for l in &mut self.layers {
+            if l.pixels.dimensions() != (w, h) {
+                let mut px = RgbaImage::from_pixel(w, h, Rgba([0, 0, 0, 0]));
+                image::imageops::replace(&mut px, &l.pixels, 0, 0);
+                l.pixels = px;
+                fixed = true;
+            }
+            if !l.opacity.is_finite() {
+                l.opacity = 1.0;
+            }
+            l.opacity = l.opacity.clamp(0.0, 1.0);
+        }
+        self.active = self.active.min(self.layers.len() - 1);
+        if let Some(sel) = self.selection {
+            let s = sel.intersect(self.full_rect());
+            self.selection = (!s.is_empty()).then_some(s);
+        }
+        if let Some(d) = self.dirty {
+            self.dirty = Some(d.intersect(self.full_rect()));
+        }
+        if fixed {
+            self.mark_all_dirty();
+        }
+    }
+
     /// Zona donde se puede pintar: la selección o todo el lienzo.
     pub fn edit_area(&self) -> IRect {
         self.selection.unwrap_or_else(|| self.full_rect())
@@ -568,5 +605,105 @@ mod tests {
         assert_eq!((d.width, d.height, d.selection), (5, 4, None));
         assert!(d.undo());
         assert_eq!((d.width, d.height), (10, 8));
+    }
+
+    #[test]
+    fn random_operations_never_break_the_document() {
+        use crate::paint;
+        let mut seed: u64 = 0x5eed;
+        let mut rnd = |n: u32| {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            ((seed >> 33) % n.max(1) as u64) as u32
+        };
+        let mut d = Document::new(40, 30, false);
+        for step in 0..6000 {
+            let (w, h) = (d.width, d.height);
+            match rnd(16) {
+                0 => d.add_layer(),
+                1 => d.duplicate_layer(),
+                2 => {
+                    d.delete_layer();
+                }
+                3 => {
+                    d.move_layer(rnd(2) == 0);
+                }
+                4 => {
+                    d.merge_down();
+                }
+                5 => {
+                    d.undo();
+                }
+                6 => {
+                    d.redo();
+                }
+                7 => {
+                    let r = IRect::clamped(rnd(w) as i64, rnd(h) as i64, rnd(w + 5) as i64, rnd(h + 5) as i64, w, h);
+                    d.crop(r);
+                }
+                8 => d.transform_all(image::imageops::rotate90),
+                9 => {
+                    let r = IRect::clamped(rnd(w) as i64 - 3, rnd(h) as i64 - 3, rnd(w + 6) as i64, rnd(h + 6) as i64, w, h);
+                    d.selection = (!r.is_empty()).then_some(r);
+                }
+                10 => d.selection = None,
+                11 => {
+                    let clip = d.edit_area();
+                    d.checkpoint_layer();
+                    let b = paint::Brush { radius: 1.0 + rnd(8) as f32, hardness: 0.5, flow: 1.0, color: [9, 9, 9, 255], erase: rnd(2) == 0 };
+                    let from = (rnd(w + 20) as f32 - 10.0, rnd(h + 20) as f32 - 10.0);
+                    let to = (rnd(w + 20) as f32 - 10.0, rnd(h + 20) as f32 - 10.0);
+                    if let Some(r) = paint::stroke(&mut d.active_layer().pixels, from, to, &b, clip) {
+                        d.mark_dirty(r);
+                    }
+                }
+                12 => {
+                    let clip = d.edit_area();
+                    d.checkpoint_layer();
+                    paint::flood_fill(&mut d.active_layer().pixels, rnd(w), rnd(h), [1, 2, 3, 255], rnd(255) as u8, clip);
+                }
+                13 => {
+                    let clip = d.edit_area();
+                    let r = IRect::clamped(rnd(w) as i64, rnd(h) as i64, rnd(w + 4) as i64, rnd(h + 4) as i64, w, h);
+                    d.checkpoint_layer();
+                    paint::shape(&mut d.active_layer().pixels, r, rnd(2) == 0, (rnd(2) == 0).then_some(2.0), [200, 0, 0, 255], clip);
+                }
+                14 => {
+                    let sel = d.selection;
+                    let px = paint::shift(&d.layers[d.active].pixels, rnd(30) as i64 - 15, rnd(30) as i64 - 15, sel);
+                    d.active_layer().pixels = px;
+                    d.mark_all_dirty();
+                }
+                _ => {
+                    if rnd(3) == 0 {
+                        d.flatten();
+                    } else {
+                        d.clear_selection_pixels();
+                    }
+                }
+            }
+            // Invariantes que la interfaz da por supuestas.
+            assert!(!d.layers.is_empty(), "paso {step}");
+            assert!(d.active < d.layers.len(), "paso {step}");
+            assert!(d.width >= 1 && d.height >= 1, "paso {step}");
+            for l in &d.layers {
+                assert_eq!(l.pixels.dimensions(), (d.width, d.height), "paso {step}");
+            }
+            if let Some(sel) = d.selection {
+                assert!(sel.x1 <= d.width && sel.y1 <= d.height, "paso {step}");
+            }
+            let _ = d.composite_region(d.full_rect());
+        }
+    }
+
+    #[test]
+    fn repair_fixes_mismatched_layers() {
+        let mut d = Document::new(10, 10, false);
+        d.layers.push(Layer::new("rara", 4, 20, Rgba([1, 1, 1, 255])));
+        d.active = 9;
+        d.selection = Some(IRect { x0: 5, y0: 5, x1: 50, y1: 50 });
+        d.repair();
+        assert_eq!(d.layers[1].pixels.dimensions(), (10, 10));
+        assert_eq!(d.active, 1);
+        assert_eq!(d.selection, Some(IRect { x0: 5, y0: 5, x1: 10, y1: 10 }));
     }
 }
