@@ -25,9 +25,10 @@ pub fn paint_mark(p: &Painter, r: Rect, c: Color32) {
     }
 }
 
-/// Logotipo en un cuadrado oscuro (para la cabecera).
+/// Insignia de Xispa: cuadrado coral redondeado con la X blanca.
 pub fn paint_logo(p: &Painter, r: Rect) {
-    paint_mark(p, r.shrink(r.width() * 0.12), Color32::WHITE);
+    p.rect_filled(r, r.width() * 0.26, crate::theme::ACCENT);
+    paint_mark(p, r.shrink(r.width() * 0.22), Color32::WHITE);
 }
 
 /// Icono de una aplicación: degradado de su tono con sus iniciales.
@@ -83,7 +84,7 @@ fn in_quad(p: (f32, f32), q: &[(f32, f32); 4]) -> bool {
     true
 }
 
-/// Logotipo como imagen (icono de la ventana y del menú): X blanca sobre negro.
+/// Logotipo como imagen (icono de la ventana y del menú): X blanca sobre coral.
 pub fn render_logo(size: u32) -> RgbaImage {
     const SS: u32 = 4;
     let inside_rr = |x: f32, y: f32, rad: f32| -> bool {
@@ -98,12 +99,12 @@ pub fn render_logo(size: u32) -> RgbaImage {
             for sx in 0..SS {
                 let u = (x as f32 + (sx as f32 + 0.5) / SS as f32) / size as f32;
                 let v = (y as f32 + (sy as f32 + 0.5) / SS as f32) / size as f32;
-                if !inside_rr(u, v, 0.22) {
+                if !inside_rr(u, v, 0.26) {
                     continue;
                 }
                 cov += 1.0;
-                // La X ocupa el 64 % central.
-                let (mu, mv) = ((u - 0.18) / 0.64, (v - 0.18) / 0.64);
+                // La X ocupa el 56 % central.
+                let (mu, mv) = ((u - 0.22) / 0.56, (v - 0.22) / 0.56);
                 if MARK.iter().any(|q| in_quad((mu, mv), q)) {
                     white += 1.0;
                 }
@@ -115,8 +116,8 @@ pub fn render_logo(size: u32) -> RgbaImage {
             continue;
         }
         let t = white / cov;
-        let c = |bg: f32| (bg * (1.0 - t) + 250.0 * t).round() as u8;
-        *px = Rgba([c(17.0), c(18.0), c(22.0), (cov / n * 255.0).round() as u8]);
+        let c = |bg: f32| (bg * (1.0 - t) + 255.0 * t).round() as u8;
+        *px = Rgba([c(255.0), c(106.0), c(61.0), (cov / n * 255.0).round() as u8]);
     }
     img
 }
@@ -129,7 +130,7 @@ mod tests {
         assert_eq!(img.get_pixel(0, 0).0[3], 0);
         let centre = img.get_pixel(32, 32).0;
         assert!(centre[0] > 200, "el centro de la X es blanco");
-        let side = img.get_pixel(32, 12).0;
-        assert!(side[0] < 60, "entre los brazos de la X es oscuro");
+        let side = img.get_pixel(32, 14).0;
+        assert_eq!(&side[..3], &[255, 106, 61], "entre los brazos de la X se ve el coral");
     }
 }

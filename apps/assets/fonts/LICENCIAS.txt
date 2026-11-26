@@ -1,11 +1,8 @@
 Fuentes incluidas en las aplicaciones de Xispa Creative Suite
 
-Unbounded ExtraBold
-  Copyright 2022 The Unbounded Project Authors (https://github.com/googlefonts/unbounded)
-  Licencia: SIL Open Font License 1.1
-
-Space Mono Bold
-  Copyright 2016 Google Inc. All Rights Reserved.
+Bricolage Grotesque (SemiBold y ExtraBold)
+  Copyright 2022 The Bricolage Grotesque Project Authors
+  (https://github.com/ateliertriay/bricolage)
   Licencia: SIL Open Font License 1.1
 
 Texto completo de la licencia: https://openfontlicense.org

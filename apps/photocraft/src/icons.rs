@@ -419,7 +419,7 @@ pub fn button(ui: &mut Ui, icon: Icon, size: f32, selected: bool, enabled: bool,
     } else {
         Color32::TRANSPARENT
     };
-    ui.painter().rect_filled(rect, 0.0, bg);
+    ui.painter().rect_filled(rect, 7.0, bg);
     let fg = if !enabled {
         crate::theme::MUTED.gamma_multiply(0.45)
     } else if selected {

@@ -1358,7 +1358,7 @@ impl PhotocraftApp {
         let list_h = (ui.available_height() - 40.0).max(80.0);
         let mut select = None;
         let mut toggle = None;
-        egui::Frame::none().fill(theme::BG).rounding(0.0).inner_margin(4.0).show(ui, |ui| {
+        egui::Frame::none().fill(theme::BG).rounding(8.0).inner_margin(4.0).show(ui, |ui| {
             ui.set_width(ui.available_width());
             egui::ScrollArea::vertical().max_height(list_h).auto_shrink([false, true]).show(ui, |ui| {
                 for i in (0..self.doc.layers.len()).rev() {
@@ -1366,9 +1366,9 @@ impl PhotocraftApp {
                     let (row, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::click());
                     let p = ui.painter();
                     if is_active {
-                        p.rect_filled(row, 0.0, theme::HIGHLIGHT);
+                        p.rect_filled(row, 6.0, theme::HIGHLIGHT);
                     } else if resp.hovered() {
-                        p.rect_filled(row, 0.0, theme::PANEL_LIGHT);
+                        p.rect_filled(row, 6.0, theme::PANEL_LIGHT);
                     }
                     // ojo
                     let eye = Rect::from_center_size(pos2(row.left() + 16.0, row.center().y), vec2(20.0, 20.0));
@@ -1485,13 +1485,13 @@ impl PhotocraftApp {
         let text = format!("{}{} @ {:.0} % (RGB/8)", self.doc_name(), if self.doc.modified { " •" } else { "" }, self.zoom * 100.0);
         let galley = p.layout_no_wrap(text, egui::FontId::proportional(13.0), theme::TEXT);
         let tab = Rect::from_min_size(bar.min + vec2(4.0, 4.0), vec2(galley.size().x + 44.0, 26.0));
-        p.rect_filled(tab, 0.0, theme::BG);
-        p.line_segment([tab.left_top(), tab.right_top()], Stroke::new(2.0_f32, theme::ACCENT));
+        p.rect_filled(tab, egui::Rounding { nw: 8.0, ne: 8.0, sw: 0.0, se: 0.0 }, theme::BG);
+        p.line_segment([tab.left_bottom(), tab.right_bottom()], Stroke::new(2.0_f32, theme::ACCENT));
         p.galley(pos2(tab.left() + 12.0, tab.center().y - galley.size().y / 2.0), galley, theme::TEXT);
         let close = Rect::from_center_size(pos2(tab.right() - 15.0, tab.center().y), vec2(18.0, 18.0));
         let resp = ui.interact(close, ui.id().with("cerrar-doc"), Sense::click());
         if resp.hovered() {
-            ui.painter().rect_filled(close, 0.0, theme::PANEL_LIGHT);
+            ui.painter().rect_filled(close, 5.0, theme::PANEL_LIGHT);
         }
         icons::paint(ui.painter(), close.shrink(3.0), Icon::Close, theme::MUTED);
         if resp.on_hover_text("Cerrar documento (abre uno nuevo en blanco)").clicked() {
@@ -2236,16 +2236,16 @@ fn quick_filters() -> [(Icon, &'static str, ImageOp); 3] {
 /// Cabecera de panel con pestañas.
 fn panel_tabs<T: PartialEq + Copy>(ui: &mut egui::Ui, current: &mut T, tabs: &[(T, &str)]) {
     let (bar, _) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::hover());
-    ui.painter().rect_filled(bar, 0.0, theme::BG);
+    ui.painter().rect_filled(bar, 6.0, theme::BG);
     let mut x = bar.left() + 4.0;
     for (value, label) in tabs {
         let selected = *current == *value;
-        let galley = ui.painter().layout_no_wrap(label.to_uppercase(), theme::label_font(11.5), Color32::WHITE);
+        let galley = ui.painter().layout_no_wrap(label.to_string(), theme::label_font(13.5), Color32::WHITE);
         let tab = Rect::from_min_size(pos2(x, bar.top() + 3.0), vec2(galley.size().x + 18.0, 23.0));
         let resp = ui.interact(tab, ui.id().with(("pestaña", *label)), Sense::click());
         if selected {
-            ui.painter().rect_filled(tab, 0.0, theme::PANEL);
-            ui.painter().line_segment([tab.left_top(), tab.right_top()], Stroke::new(2.0_f32, theme::ACCENT));
+            ui.painter().rect_filled(tab, egui::Rounding { nw: 6.0, ne: 6.0, sw: 0.0, se: 0.0 }, theme::PANEL);
+            ui.painter().line_segment([tab.left_bottom(), tab.right_bottom()], Stroke::new(2.0_f32, theme::ACCENT));
         }
         let col = if selected || resp.hovered() { theme::TEXT } else { theme::MUTED };
         ui.painter().galley(pos2(tab.left() + 9.0, tab.center().y - galley.size().y / 2.0), galley, col);
