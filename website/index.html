@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kcodosz · Xispa Studios</title>
+<meta name="description" content="Kcodosz, creador de Xispa Studios y Xispa Creative Suite: quince aplicaciones creativas nativas para Linux, y una comunidad que crece con ellas.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#07080c; --bg2:#0e1017; --card:#12151e; --line:#222736;
+  --text:#eef1f8; --muted:#9aa3b8; --accent:#4f8cff; --accent2:#a259ff; --accent3:#2ee6c5;
+  --radius:20px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+h1,h2,h3{font-family:"Space Grotesk",sans-serif;line-height:1.1;letter-spacing:-.02em}
+.wrap{max-width:1160px;margin:0 auto;padding:0 20px}
+.grad{background:linear-gradient(100deg,var(--accent),var(--accent2) 55%,var(--accent3));-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* nav */
+nav{position:fixed;inset:0 0 auto;z-index:50;transition:.3s}
+nav.scrolled{background:rgba(7,8,12,.72);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.nav-in{display:flex;align-items:center;justify-content:space-between;height:68px}
+.logo{display:flex;align-items:center;gap:10px;font:700 20px "Space Grotesk"}
+.logo i{width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;font-style:normal;font-size:16px}
+.links{display:flex;gap:28px;font-size:15px;color:var(--muted)}
+.links a:hover{color:var(--text)}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:12px 22px;border-radius:999px;font-weight:600;font-size:15px;transition:.25s}
+.btn-p{background:var(--accent);color:#fff;box-shadow:0 8px 30px -8px var(--accent)}
+.btn-p:hover{transform:translateY(-2px);box-shadow:0 14px 40px -8px var(--accent)}
+.btn-g{border:1px solid var(--line);background:rgba(255,255,255,.03)}
+.btn-g:hover{border-color:#3a4257;background:rgba(255,255,255,.06)}
+.burger{display:none;background:none;border:0;color:var(--text);font-size:24px;cursor:pointer}
+
+/* hero */
+.hero{position:relative;min-height:100vh;display:flex;align-items:center;padding:120px 0 80px;overflow:hidden}
+.blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.45;animation:float 14s ease-in-out infinite}
+.b1{width:520px;height:520px;background:var(--accent);top:-120px;left:-120px}
+.b2{width:460px;height:460px;background:var(--accent2);bottom:-160px;right:-100px;animation-delay:-5s}
+.b3{width:300px;height:300px;background:var(--accent3);top:40%;left:55%;opacity:.25;animation-delay:-9s}
+@keyframes float{50%{transform:translate(40px,-30px) scale(1.08)}}
+.gridbg{position:absolute;inset:0;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:64px 64px;mask-image:radial-gradient(ellipse at center,#000 20%,transparent 70%);opacity:.35}
+.hero .wrap{position:relative;text-align:center}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border:1px solid var(--line);border-radius:999px;background:rgba(18,21,30,.7);font-size:13px;color:var(--muted);margin-bottom:28px}
+.pill b{width:8px;height:8px;border-radius:50%;background:var(--accent3);box-shadow:0 0 12px var(--accent3)}
+.hero h1{font-size:clamp(48px,10vw,120px);font-weight:700}
+.hero p{max-width:640px;margin:24px auto 36px;font-size:clamp(17px,2.2vw,20px);color:var(--muted)}
+.cta{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;max-width:640px;margin:64px auto 0}
+.stat{padding:18px;border:1px solid var(--line);border-radius:16px;background:rgba(18,21,30,.6);backdrop-filter:blur(8px)}
+.stat strong{display:block;font:700 32px "Space Grotesk"}
+.stat span{font-size:13px;color:var(--muted)}
+
+/* sections */
+section{padding:110px 0}
+.tag{font-size:13px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+.sec-h{font-size:clamp(34px,5vw,54px);margin:12px 0 16px}
+.sec-p{color:var(--muted);max-width:620px;font-size:18px}
+
+/* about */
+.about{display:grid;grid-template-columns:1.1fr 1fr;gap:56px;align-items:center}
+.avatar{aspect-ratio:1;border-radius:32px;background:linear-gradient(135deg,#1a2240,#2a1748);border:1px solid var(--line);display:grid;place-items:center;position:relative;overflow:hidden}
+.avatar::before{content:"";position:absolute;inset:-40%;background:conic-gradient(from 0deg,transparent,var(--accent),transparent 30%,var(--accent2),transparent 60%);animation:spin 10s linear infinite;opacity:.35}
+.avatar span{position:relative;font:700 clamp(80px,14vw,150px) "Space Grotesk"}
+@keyframes spin{to{transform:rotate(360deg)}}
+.facts{display:grid;gap:14px;margin-top:28px}
+.fact{display:flex;gap:14px;align-items:flex-start;padding:16px 18px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
+.fact em{font-style:normal;font-size:22px}
+.fact b{display:block}
+.fact small{color:var(--muted);font-size:14px}
+
+/* project */
+.project{background:linear-gradient(180deg,var(--bg),var(--bg2))}
+.feature{margin-top:48px;border-radius:28px;padding:44px;border:1px solid var(--line);background:radial-gradient(circle at 85% 0%,rgba(79,140,255,.18),transparent 50%),var(--card);display:grid;grid-template-columns:1.2fr 1fr;gap:40px;align-items:center}
+.feature h3{font-size:clamp(28px,4vw,40px)}
+.feature p{color:var(--muted);margin:14px 0 24px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:28px}
+.chip{padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid var(--line);font-size:13px;color:var(--muted)}
+.term{border-radius:16px;background:#05060a;border:1px solid var(--line);font:14px/1.7 ui-monospace,Menlo,monospace;overflow:hidden}
+.term-top{display:flex;gap:6px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.term-top i{width:11px;height:11px;border-radius:50%;background:#333}
+.term-top i:nth-child(1){background:#ff5f57}.term-top i:nth-child(2){background:#febc2e}.term-top i:nth-child(3){background:#28c840}
+.term pre{padding:18px;color:#c9d4ea;overflow-x:auto;white-space:pre-wrap;word-break:break-all}
+.term .c{color:var(--accent3)}.term .d{color:#5d6680}
+
+.apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;margin-top:40px}
+.app{padding:20px;border-radius:18px;background:var(--card);border:1px solid var(--line);transition:.3s;position:relative;overflow:hidden}
+.app:hover{transform:translateY(-4px);border-color:#38405a}
+.app .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font:700 16px "Space Grotesk";margin-bottom:14px;color:#fff}
+.app b{display:block;font-size:15px}
+.app small{color:var(--muted);font-size:13px}
+
+/* timeline */
+.tl{margin-top:48px;display:grid;gap:0;position:relative}
+.tl::before{content:"";position:absolute;left:11px;top:8px;bottom:8px;width:2px;background:linear-gradient(var(--accent),var(--accent2),transparent)}
+.tl-i{position:relative;padding:0 0 34px 48px}
+.tl-i::before{content:"";position:absolute;left:4px;top:6px;width:16px;height:16px;border-radius:50%;background:var(--bg);border:3px solid var(--accent)}
+.tl-i b{font-family:"Space Grotesk";font-size:20px}
+.tl-i span{display:inline-block;margin-left:10px;font-size:12px;padding:3px 10px;border-radius:999px;background:rgba(79,140,255,.15);color:var(--accent)}
+.tl-i p{color:var(--muted);margin-top:4px;max-width:640px}
+
+/* community */
+.comm{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:48px}
+.cc{padding:28px;border-radius:22px;background:var(--card);border:1px solid var(--line);transition:.3s;display:flex;flex-direction:column;gap:10px}
+.cc:hover{transform:translateY(-4px)}
+.cc .ci{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;font-size:24px}
+.cc h3{font-size:22px}
+.cc p{color:var(--muted);font-size:15px;flex:1}
+.cc .go{font-weight:600;font-size:14px}
+.cc.soon{opacity:.55}
+.cc.soon .go{color:var(--muted)}
+
+.join{margin-top:72px;border-radius:32px;padding:64px 32px;text-align:center;background:linear-gradient(120deg,rgba(79,140,255,.25),rgba(162,89,255,.25)),var(--card);border:1px solid var(--line);position:relative;overflow:hidden}
+.join h2{font-size:clamp(30px,5vw,48px)}
+.join p{color:var(--muted);margin:14px auto 28px;max-width:520px}
+
+footer{border-top:1px solid var(--line);padding:36px 0;color:var(--muted);font-size:14px}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+
+/* reveal */
+.rv{opacity:0;transform:translateY(28px);transition:opacity .8s,transform .8s}
+.rv.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}}
+
+@media (max-width:860px){
+  .links{display:none;position:absolute;top:68px;left:0;right:0;flex-direction:column;gap:0;background:rgba(7,8,12,.96);border-bottom:1px solid var(--line);padding:8px 20px}
+  .links.open{display:flex}
+  .links a{padding:14px 0;border-bottom:1px solid var(--line)}
+  .burger{display:block}
+  .nav-cta{display:none}
+  .about,.feature{grid-template-columns:1fr}
+  .feature{padding:28px 22px}
+  .avatar{max-width:320px;margin:0 auto}
+  section{padding:80px 0}
+}
+@media (max-width:480px){
+  .stats{grid-template-columns:1fr}
+  .apps{grid-template-columns:1fr 1fr;gap:10px}
+  .app{padding:16px}
+  .btn{width:100%;justify-content:center}
+}
+</style>
+</head>
+<body>
+
+<nav id="nav">
+  <div class="wrap nav-in">
+    <a href="#" class="logo"><i>K</i>Kcodosz</a>
+    <div class="links" id="links">
+      <a href="#sobre-mi">Sobre mí</a>
+      <a href="#proyecto">Proyecto</a>
+      <a href="#apps">Apps</a>
+      <a href="#historia">Historia</a>
+      <a href="#comunidad">Comunidad</a>
+    </div>
+    <a class="btn btn-p nav-cta" href="https://github.com/XispasStudios/XispasInstaller/releases/tag/native-v2.0.0">Descargar</a>
+    <button class="burger" id="burger" aria-label="Menú">☰</button>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+  <div class="gridbg"></div>
+  <div class="wrap">
+    <div class="pill"><b></b>Xispa Creative Suite 2.0 ya disponible para Linux</div>
+    <h1>Hola, soy <span class="grad">Kcodosz</span></h1>
+    <p>Creador de <strong>Xispa Studios</strong>. Construyo herramientas creativas nativas, rápidas y libres, junto a una comunidad que las prueba, las mejora y las hace crecer.</p>
+    <div class="cta">
+      <a class="btn btn-p" href="#proyecto">Ver el proyecto →</a>
+      <a class="btn btn-g" href="#comunidad">Únete a la comunidad</a>
+    </div>
+    <div class="stats">
+      <div class="stat"><strong data-count="15">0</strong><span>apps creativas</span></div>
+      <div class="stat"><strong data-count="355">0</strong><span>pruebas superadas</span></div>
+      <div class="stat"><strong>100%</strong><span>nativo en Rust</span></div>
+    </div>
+  </div>
+</header>
+
+<section id="sobre-mi">
+  <div class="wrap about">
+    <div class="rv">
+      <div class="tag">Sobre mí</div>
+      <h2 class="sec-h">Código, diseño y comunidad.</h2>
+      <p class="sec-p">Soy Kcodosz, la persona detrás de Xispa Studios. Mi objetivo: que cualquiera pueda tener una suite creativa completa en su ordenador, sin pagar suscripciones y sin depender de programas pesados.</p>
+      <div class="facts">
+        <div class="fact"><em>🦀</em><div><b>Rust nativo</b><small>Launcher en Rust + egui. Sin Electron ni JavaScript.</small></div></div>
+        <div class="fact"><em>🐧</em><div><b>Linux primero</b><small>Probado en Pop!_OS x86_64, con instalación en un solo comando.</small></div></div>
+        <div class="fact"><em>🔐</em><div><b>Seguro por diseño</b><small>Descargas verificadas con SHA-256 y sesiones cifradas localmente.</small></div></div>
+      </div>
+    </div>
+    <div class="avatar rv"><span class="grad">K</span></div>
+  </div>
+</section>
+
+<section id="proyecto" class="project">
+  <div class="wrap">
+    <div class="rv">
+      <div class="tag">El proyecto</div>
+      <h2 class="sec-h">Xispa Creative Suite</h2>
+      <p class="sec-p">Un launcher nativo que reúne quince editores creativos: foto, vídeo, vectores, 3D, audio, documentos y más. Instálalos uno a uno, cuando los necesites.</p>
+    </div>
+    <div class="feature rv">
+      <div>
+        <h3>Edición <span class="grad">2.0.0</span> para Linux</h3>
+        <p>Fondo negro, paneles gris oscuro, controles azules redondeados. Rápido al abrir, ligero en memoria, y con actualizaciones automáticas desde su propio canal.</p>
+        <div class="chips"><span class="chip">Rust</span><span class="chip">egui</span><span class="chip">x86_64</span><span class="chip">SHA-256</span><span class="chip">Auto-update</span></div>
+        <a class="btn btn-p" href="https://github.com/XispasStudios/XispasInstaller/releases/tag/native-v2.0.0">Descargar 2.0.0 ↓</a>
+      </div>
+      <div class="term">
+        <div class="term-top"><i></i><i></i><i></i></div>
+<pre><span class="d"># Extrae el paquete y ejecuta:</span>
+<span class="c">$</span> tar xf artcraft-launcher-2.0.0-linux-x86_64.tar.gz
+<span class="c">$</span> ./xispa-creative-suite-2.0.0/bin/artcraft-launcher --install-self
+<span class="d"># ¡Listo! Ábrelo desde el menú de aplicaciones ✨</span></pre>
+      </div>
+    </div>
+
+    <div id="apps" class="apps"></div>
+  </div>
+</section>
+
+<section id="historia">
+  <div class="wrap">
+    <div class="rv">
+      <div class="tag">Historia</div>
+      <h2 class="sec-h">De Windows a Rust nativo</h2>
+      <p class="sec-p">Cada versión ha sido un paso más hacia una suite más rápida y más libre.</p>
+    </div>
+    <div class="tl rv">
+      <div class="tl-i"><b>2.0.0</b><span>Actual</span><p>Launcher reescrito en Rust nativo. Quince aplicaciones independientes con comprobación SHA-256 y canal de actualización propio.</p></div>
+      <div class="tl-i"><b>Linux 1.0.x</b><p>Generación basada en Electron y motores WASM. Llegaron Xispa Notes, Canvas, Figstudio y Premiere Plus.</p></div>
+      <div class="tl-i"><b>Windows 0.3.78</b><p>La última edición para Windows. Se conserva como versión histórica.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="comunidad" class="project">
+  <div class="wrap">
+    <div class="rv">
+      <div class="tag">Comunidad</div>
+      <h2 class="sec-h">Hecho <span class="grad">con vosotros</span></h2>
+      <p class="sec-p">Ideas, reportes de errores, diseños, pruebas… La comunidad es parte del proyecto. Encuéntranos aquí:</p>
+    </div>
+    <div class="comm" id="comm"></div>
+    <div class="join rv">
+      <h2>¿Te apuntas?</h2>
+      <p>Prueba la suite, cuéntanos qué te falta y ayúdanos a construir la próxima versión.</p>
+      <div class="cta">
+        <a class="btn btn-p" href="https://github.com/XispasStudios/XispasInstaller/releases/tag/native-v2.0.0">Descargar gratis</a>
+        <a class="btn btn-g" href="https://github.com/XispasStudios/XispasInstaller/issues">Enviar sugerencia</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap foot">
+    <a href="#" class="logo"><i>K</i>Kcodosz</a>
+    <span>© <span id="y"></span> Kcodosz · Xispa Studios</span>
+  </div>
+</footer>
+
+<script>
+/* ===== EDITA AQUÍ TUS ENLACES DE COMUNIDAD =====
+   Deja url vacía ("") y la tarjeta aparecerá como "Próximamente". */
+const COMMUNITY = [
+  {name:"GitHub",   icon:"⌨️", color:"#2f3542", text:"Código, versiones e issues de Xispa Studios.", url:"https://github.com/XispasStudios"},
+  {name:"Discord",  icon:"💬", color:"#5865f2", text:"Charla con la comunidad, pide ayuda y comparte tus creaciones.", url:""},
+  {name:"YouTube",  icon:"▶️", color:"#ff0033", text:"Tutoriales, novedades y directos del proyecto.", url:""},
+  {name:"TikTok",   icon:"🎵", color:"#111",    text:"Clips rápidos de lo que se puede hacer con la suite.", url:""},
+];
+
+const APPS = [
+  ["Photocraft","Edición de fotos"],["Illustrate","Ilustración vectorial"],["Premiere Plus","Edición de vídeo"],
+  ["Lightstudio","Revelado de fotos"],["Document Pro","Documentos PDF"],["Beyond Effects","Efectos y motion"],
+  ["InLayout","Maquetación"],["Figstudio","Diseño de interfaces"],["Writer","Procesador de textos"],
+  ["Audiowave","Edición de audio"],["Present","Presentaciones"],["Autodraft","CAD y planos"],
+  ["Sheets","Hojas de cálculo"],["Create","Modelado 3D"],["Solid","CAD paramétrico"]
+];
+const hues=[215,265,330,190,0,280,160,245,35,300,20,140,120,200,260];
+document.getElementById('apps').innerHTML = APPS.map(([n,d],i)=>
+  `<div class="app rv"><div class="ic" style="background:linear-gradient(135deg,hsl(${hues[i]} 85% 58%),hsl(${hues[i]+40} 80% 45%))">${n.slice(0,2)}</div><b>Xispa ${n}</b><small>${d}</small></div>`).join('');
+
+document.getElementById('comm').innerHTML = COMMUNITY.map(c=>{
+  const soon=!c.url;
+  return `<${soon?'div':'a href="'+c.url+'" target="_blank" rel="noopener"'} class="cc rv${soon?' soon':''}">
+    <div class="ci" style="background:${c.color}">${c.icon}</div>
+    <h3>${c.name}</h3><p>${c.text}</p>
+    <span class="go">${soon?'Próximamente':'Entrar →'}</span></${soon?'div':'a'}>`}).join('');
+
+document.getElementById('y').textContent=new Date().getFullYear();
+
+const nav=document.getElementById('nav');
+addEventListener('scroll',()=>nav.classList.toggle('scrolled',scrollY>20),{passive:true});
+const links=document.getElementById('links');
+document.getElementById('burger').onclick=()=>links.classList.toggle('open');
+links.querySelectorAll('a').forEach(a=>a.onclick=()=>links.classList.remove('open'));
+
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12});
+document.querySelectorAll('.rv').forEach(el=>io.observe(el));
+
+document.querySelectorAll('[data-count]').forEach(el=>{
+  const end=+el.dataset.count,t0=performance.now();
+  const step=t=>{const p=Math.min((t-t0)/1400,1);el.textContent=Math.round(end*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(step)};
+  requestAnimationFrame(step);
+});
+</script>
+</body>
+</html>
