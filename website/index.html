@@ -3,359 +3,384 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Kcodosz · Xispa Studios</title>
+<title>Xispa Creative Suite</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="description" content="Kcodosz, creador de Xispa Studios y Xispa Creative Suite: aplicaciones creativas nativas para Linux escritas desde cero en Rust.">
+<meta name="description" content="Xispa Studios, de Kcodosz: herramientas creativas libres y nativas para Linux. Photocraft, el launcher y la comunidad.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;800&family=Space+Mono:wght@400;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-/* Layout: secciones a todo el ancho con contenido centrado; tarjetas en rejilla que se apilan en móvil. */
+/* Layout: cabecera en celdas con líneas finas; secciones centradas con rejillas de líneas compartidas. */
 :root{
-  color-scheme:dark;
-  --bg:#07080c; --bg2:#0e1017; --card:#12151e; --line:#222736; --line2:#323a50;
-  --text:#eef1f8; --muted:#9aa3b8; --accent:#4f8cff; --accent2:#a259ff; --accent3:#2ee6c5;
-  --ok:#22c55e; --warn:#eab308;
-  --display:"Space Grotesk",system-ui,sans-serif; --body:Inter,system-ui,sans-serif;
-  --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+  --bg:#f4f4f5; --bg2:#ececee; --card:#ffffff; --line:#d9d9de; --line2:#b9bac2;
+  --text:#0f1013; --muted:#5f616b; --btn:#0f1013; --on-btn:#ffffff;
+  --ok:#15803d; --warn:#a16207; --glow:.35;
+  --display:"Unbounded","Arial Black",system-ui,sans-serif;
+  --mono:"Space Mono",ui-monospace,Menlo,monospace;
+  --body:Inter,system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f1013; --bg2:#131419; --card:#15161b; --line:#2c2e37; --line2:#4e515c;
+  --text:#ececef; --muted:#8b8d98; --btn:#f4f4f5; --on-btn:#0c0c0e;
+  --ok:#4ade80; --warn:#facc15; --glow:.55; color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0f1013; --bg2:#131419; --card:#15161b; --line:#2c2e37; --line2:#4e515c;
+  --text:#ececef; --muted:#8b8d98; --btn:#f4f4f5; --on-btn:#0c0c0e;
+  --ok:#4ade80; --warn:#facc15; --glow:.55; color-scheme:dark;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
-body{background:var(--bg);color:var(--text);font:16px/1.6 var(--body);overflow-x:hidden;-webkit-font-smoothing:antialiased}
-a{color:inherit;text-decoration:none}
+body{background:var(--bg);color:var(--text);font:16px/1.65 var(--body);overflow-x:hidden;-webkit-font-smoothing:antialiased}
+a{color:inherit}
 img{max-width:100%;height:auto;display:block}
-h1,h2,h3{font-family:var(--display);line-height:1.1;letter-spacing:-.02em;text-wrap:balance}
+h1,h2,h3{font-family:var(--display);font-weight:800;line-height:1.05;letter-spacing:-.01em;text-wrap:balance}
+code{font-family:var(--mono);font-size:.9em}
 .wrap{max-width:1160px;margin:0 auto;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
-.grad{background:linear-gradient(100deg,var(--accent),var(--accent2) 55%,var(--accent3));-webkit-background-clip:text;background-clip:text;color:transparent}
-:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+.caps{font-family:var(--mono);font-weight:700;text-transform:uppercase;letter-spacing:.14em;font-size:13px}
+:focus-visible{outline:2px solid var(--text);outline-offset:3px}
 
-/* navegación */
-nav{position:fixed;inset:0 0 auto;z-index:50;transition:background .3s,border-color .3s;padding-top:env(safe-area-inset-top,0px);border-bottom:1px solid transparent}
-nav.scrolled{background:rgba(7,8,12,.8);backdrop-filter:blur(14px);border-bottom-color:var(--line)}
-.nav-in{display:flex;align-items:center;justify-content:space-between;height:66px;gap:16px}
-.logo{display:flex;align-items:center;gap:10px;font:700 20px var(--display)}
-.mark{width:32px;height:32px;border-radius:9px;background:#12131a;display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:4px}
-.mark i{border-radius:3px}
-.mark i:nth-child(1){background:#3b82f6}.mark i:nth-child(2){background:#8b5cf6}.mark i:nth-child(3){background:#14b8a6}.mark i:nth-child(4){background:#ec4899}
-.links{display:flex;gap:26px;font-size:15px;color:var(--muted)}
-.links a:hover{color:var(--text)}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 22px;border-radius:999px;font-weight:600;font-size:15px;transition:transform .25s,box-shadow .25s,background .25s,border-color .25s;border:1px solid transparent;cursor:pointer}
-.btn-p{background:var(--accent);color:#fff;box-shadow:0 8px 30px -10px var(--accent)}
-.btn-p:hover{transform:translateY(-2px);box-shadow:0 14px 40px -10px var(--accent)}
-.btn-g{border-color:var(--line);background:rgba(255,255,255,.03)}
-.btn-g:hover{border-color:var(--line2);background:rgba(255,255,255,.06)}
-.burger{display:none;background:none;border:0;color:var(--text);font-size:24px;cursor:pointer;padding:6px}
+/* cabecera en celdas */
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:60}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:50;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.cells{display:flex;height:64px;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+.cell{display:flex;align-items:center;justify-content:center;border-right:1px solid var(--line);min-width:64px;text-decoration:none}
+.cell:last-child{border-right:0}
+.cell.grow{flex:1;justify-content:flex-start}
+.cell.logo{width:84px}
+.cell.logo svg{width:38px;height:38px}
+.nav a{padding:0 18px;height:64px;display:flex;align-items:center;text-decoration:none;color:var(--muted);border-right:1px solid var(--line)}
+.nav a:hover{color:var(--text);background:var(--bg2)}
+.icon-btn{background:none;border:0;color:var(--text);cursor:pointer;width:64px;height:64px;display:grid;place-items:center}
+.icon-btn:hover{background:var(--bg2)}
+.icon-btn svg{width:24px;height:24px}
+.burger{display:none}
+.menu{display:none;border-top:1px solid var(--line);background:var(--bg)}
+.menu.open{display:block}
+.menu a{display:block;padding:16px max(20px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--line);text-decoration:none}
+
+/* botones rectos */
+.btn{display:flex;align-items:center;justify-content:center;gap:14px;min-height:64px;padding:0 28px;text-decoration:none;font-family:var(--mono);font-weight:700;text-transform:uppercase;letter-spacing:.16em;font-size:15px;border:1px solid var(--line2);transition:background .2s,color .2s,transform .2s}
+.btn svg{width:22px;height:22px;flex:none}
+.btn-p{background:var(--btn);color:var(--on-btn);border-color:var(--btn)}
+.btn-p:hover{transform:translateY(-2px)}
+.btn-g{background:transparent;color:var(--text)}
+.btn-g:hover{background:var(--bg2)}
 
 /* portada */
-.hero{position:relative;padding:150px 0 90px;overflow:hidden}
-.blob{position:absolute;border-radius:50%;filter:blur(90px);opacity:.4;animation:float 16s ease-in-out infinite;pointer-events:none}
-.b1{width:520px;height:520px;background:var(--accent);top:-160px;left:-160px}
-.b2{width:460px;height:460px;background:var(--accent2);top:200px;right:-160px;animation-delay:-6s}
-@keyframes float{50%{transform:translate(40px,-30px) scale(1.08)}}
-.gridbg{position:absolute;inset:0;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:64px 64px;mask-image:radial-gradient(ellipse at 50% 30%,#000 15%,transparent 65%);opacity:.3;pointer-events:none}
-.hero .wrap{position:relative;text-align:center}
-.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border:1px solid var(--line);border-radius:999px;background:rgba(18,21,30,.7);font-size:13px;color:var(--muted);margin-bottom:26px}
-.pill b{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 12px var(--ok)}
-.hero h1{font-size:clamp(46px,9vw,108px);font-weight:700}
-.hero p.lead{max-width:640px;margin:22px auto 34px;font-size:clamp(17px,2.2vw,20px);color:var(--muted)}
-.cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
-.shot{margin:64px auto 0;max-width:1060px;border-radius:16px;overflow:hidden;border:1px solid var(--line2);box-shadow:0 40px 120px -30px rgba(79,140,255,.45),0 0 0 6px rgba(255,255,255,.02)}
-.shot img{width:100%;height:auto}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;max-width:700px;margin:42px auto 0}
-.stat{padding:16px;border:1px solid var(--line);border-radius:14px;background:rgba(18,21,30,.6)}
-.stat strong{display:block;font:700 30px var(--display);font-variant-numeric:tabular-nums}
-.stat span{font-size:13px;color:var(--muted)}
+.hero{position:relative;overflow:hidden;padding:40px 0 90px;text-align:center}
+.rings{position:absolute;inset:0;pointer-events:none;opacity:.5;background:repeating-radial-gradient(circle at 50% 38%,transparent 0 118px,var(--line) 119px 120px,transparent 121px 240px)}
+.rings::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 38%,transparent 25%,var(--bg) 72%)}
+.float{position:absolute;width:clamp(64px,11vw,108px);aspect-ratio:1;animation:bob 7s ease-in-out infinite;filter:drop-shadow(0 0 28px rgba(var(--c),var(--glow)))}
+.float svg{width:100%;height:100%;display:block}
+@keyframes bob{50%{transform:translateY(-14px) rotate(-2deg)}}
+.f1{--c:96,140,255;left:-2%;top:18%;animation-delay:-1s}
+.f2{--c:234,140,60;left:calc(50% - clamp(32px,5.5vw,54px));top:60px;animation-delay:-3s}
+.f3{--c:74,222,128;right:-2%;top:34%;animation-delay:-5s}
+.f4{--c:168,85,247;left:6%;bottom:10%;animation-delay:-2s}
+.f5{--c:20,184,166;right:8%;bottom:4%;animation-delay:-4s}
+.hero .wrap{position:relative}
+.wordmark{display:flex;justify-content:center;margin-top:clamp(170px,22vw,230px)}
+.wordmark span{display:inline-flex;align-items:center;font-family:var(--display);font-weight:800;font-size:clamp(64px,16vw,176px);line-height:.9;letter-spacing:-.02em}
+/* El símbolo hace de X: misma altura que las mayúsculas. */
+.wordmark svg{height:.98em;width:.98em;margin:0 -.04em 0 -.06em;flex:none}
+.hero h1{font-size:clamp(30px,6vw,64px);margin:clamp(28px,4vw,44px) auto 0;max-width:15ch}
+.hero p{max-width:34ch;margin:26px auto 40px;font-size:clamp(18px,2.4vw,23px);color:var(--muted);line-height:1.6}
+.ctas{display:grid;gap:18px;max-width:560px;margin:0 auto}
+.more{display:inline-block;margin-top:34px;color:var(--muted);text-underline-offset:5px;font-size:17px}
+.more:hover{color:var(--text)}
 
 /* secciones */
-section{padding:100px 0}
-.alt{background:linear-gradient(180deg,var(--bg),var(--bg2))}
-.tag{font-size:13px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
-.sec-h{font-size:clamp(32px,5vw,52px);margin:10px 0 14px}
-.sec-p{color:var(--muted);max-width:640px;font-size:18px}
+section{padding:96px 0;border-top:1px solid var(--line)}
+.label{color:var(--muted);display:block;margin-bottom:14px}
+h2{font-size:clamp(30px,5vw,56px)}
+.lead{color:var(--muted);max-width:620px;font-size:18px;margin-top:16px}
+
+/* rejilla de líneas compartidas */
+.grid{display:grid;border-top:1px solid var(--line);border-left:1px solid var(--line);margin-top:44px}
+.grid>*{border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-width:0}
+.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+.cell-pad{padding:26px}
 
 /* sobre mí */
-.about{display:grid;grid-template-columns:1.15fr .85fr;gap:56px;align-items:center}
-.avatar{aspect-ratio:1;width:100%;max-width:100%;border-radius:32px;background:linear-gradient(135deg,#1a2240,#2a1748);border:1px solid var(--line);display:grid;place-items:center;position:relative;overflow:hidden}
-.avatar::before{content:"";position:absolute;inset:-40%;background:conic-gradient(from 0deg,transparent,var(--accent),transparent 30%,var(--accent2),transparent 60%);animation:spin 12s linear infinite;opacity:.3}
-.avatar span{position:relative;font:700 clamp(80px,14vw,150px) var(--display)}
-@keyframes spin{to{transform:rotate(360deg)}}
-.facts{display:grid;gap:12px;margin-top:26px}
-.fact{padding:16px 18px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
-.fact b{display:block}
-.fact small{color:var(--muted);font-size:14px}
+.about{display:grid;grid-template-columns:1.2fr .8fr;margin-top:44px;border:1px solid var(--line)}
+.about>div{padding:34px;min-width:0}
+.about>div+div{border-left:1px solid var(--line);display:grid;place-items:center;background:var(--bg2)}
+.about .big{font-family:var(--display);font-weight:800;font-size:clamp(90px,14vw,170px);line-height:1}
+.facts{display:grid;margin-top:22px;border-top:1px solid var(--line)}
+.facts div{padding:16px 0;border-bottom:1px solid var(--line)}
+.facts b{display:block;font-family:var(--mono);text-transform:uppercase;letter-spacing:.12em;font-size:13px}
+.facts small{color:var(--muted);font-size:15px}
 
-/* photocraft */
-.feature{display:grid;grid-template-columns:1.3fr 1fr;gap:40px;align-items:center;margin-top:44px}
-.feature .shot{margin:0}
-.feature ul{list-style:none;display:grid;gap:10px;margin-top:6px}
-.feature li{display:flex;gap:12px;align-items:flex-start;color:var(--muted)}
-.feature li::before{content:"";flex:none;width:8px;height:8px;border-radius:2px;background:var(--accent);margin-top:9px}
-.feature li b{color:var(--text);font-weight:600}
-.tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:10px;margin-top:40px}
-.tool{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
-.tool kbd{flex:none;width:30px;height:30px;display:grid;place-items:center;border-radius:8px;background:#1c2232;border:1px solid var(--line2);font:600 13px var(--mono);color:#cfe0ff}
-.tool b{display:block;font-size:14.5px}
-.tool small{color:var(--muted);font-size:13px;line-height:1.35;display:block}
-.gallery{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:40px}
-.gallery figure{border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--card)}
-.gallery figcaption{padding:12px 16px;font-size:14px;color:var(--muted)}
+/* capturas */
+.shot{background:#0f1013}
+.feature{display:grid;grid-template-columns:1.35fr 1fr;border:1px solid var(--line);margin-top:44px}
+.feature>*{min-width:0}
+.feature .shot{border-right:1px solid var(--line)}
+.feature ul{list-style:none;padding:8px 30px}
+.feature li{padding:16px 0;border-bottom:1px solid var(--line);color:var(--muted);font-size:15.5px}
+.feature li:last-child{border-bottom:0}
+.feature li b{display:block;color:var(--text);font-family:var(--mono);text-transform:uppercase;letter-spacing:.1em;font-size:12.5px;margin-bottom:2px}
+.tool{display:flex;gap:14px;align-items:center;padding:16px 18px}
+.tool kbd{flex:none;width:34px;height:34px;display:grid;place-items:center;border:1px solid var(--line2);font:700 14px var(--mono);color:var(--text)}
+.tool b{display:block;font-size:15px}
+.tool small{display:block;color:var(--muted);font-size:13.5px;line-height:1.35}
+figure figcaption{padding:16px 20px;color:var(--muted);font-size:14.5px}
 
 /* catálogo */
-.apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr));gap:12px;margin-top:40px}
-.app{display:flex;gap:14px;align-items:center;padding:16px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
-.app.dev{opacity:.78}
-.ic{flex:none;width:46px;height:46px;border-radius:12px;display:grid;place-items:center;font:700 16px var(--display);color:#fff}
-.app b{display:block;font-size:15px}
-.app small{color:var(--muted);font-size:13px;display:block}
-.badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;margin-top:4px}
-.badge::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
-.badge.ok{color:var(--ok)}.badge.dev{color:var(--warn)}
+.app{display:flex;gap:16px;align-items:center;padding:22px}
+.app .ic{flex:none;width:52px;height:52px}
+.app.dev .ic{opacity:.5}
+.app b{display:block;font-family:var(--display);font-weight:700;font-size:15px}
+.app small{display:block;color:var(--muted);font-size:13.5px}
+.st{display:inline-flex;align-items:center;gap:7px;margin-top:6px;font-size:11px}
+.st::before{content:"";width:7px;height:7px;background:currentColor}
+.st.ok{color:var(--ok)}.st.dev{color:var(--warn)}
 
 /* instalar */
-.install{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:40px}
-.card{padding:26px;border-radius:20px;background:var(--card);border:1px solid var(--line);min-width:0}
-.card h3{font-size:22px;margin-bottom:8px}
-.card p{color:var(--muted);margin-bottom:16px}
-.term{border-radius:12px;background:#05060a;border:1px solid var(--line);font:13.5px/1.75 var(--mono);overflow:hidden}
-.term-top{display:flex;gap:6px;padding:10px 12px;border-bottom:1px solid var(--line)}
-.term-top i{width:10px;height:10px;border-radius:50%;background:#333}
-.term-top i:nth-child(1){background:#ff5f57}.term-top i:nth-child(2){background:#febc2e}.term-top i:nth-child(3){background:#28c840}
-.term pre{padding:14px 16px;color:#c9d4ea;overflow-x:auto;white-space:pre}
-.term .c{color:var(--accent3)}.term .d{color:#5d6680}
+.term{background:#0b0c0f;color:#c9d0de;font:13.5px/1.8 var(--mono);padding:18px 20px;overflow-x:auto;white-space:pre;border:1px solid var(--line)}
+.term .c{color:#4ade80}.term .d{color:#5d6272}
+.step h3{font-size:20px;margin-bottom:8px}
+.step p{color:var(--muted);margin-bottom:18px}
 
 /* historia */
-.tl{margin-top:44px;position:relative}
-.tl::before{content:"";position:absolute;left:11px;top:8px;bottom:8px;width:2px;background:linear-gradient(var(--accent),var(--accent2),transparent)}
-.tl-i{position:relative;padding:0 0 30px 46px}
-.tl-i::before{content:"";position:absolute;left:4px;top:6px;width:16px;height:16px;border-radius:50%;background:var(--bg);border:3px solid var(--accent)}
-.tl-i b{font-family:var(--display);font-size:20px}
-.tl-i span{display:inline-block;margin-left:10px;font-size:12px;padding:3px 10px;border-radius:999px;background:rgba(79,140,255,.15);color:var(--accent)}
-.tl-i p{color:var(--muted);margin-top:4px;max-width:660px}
+.tl>div{display:grid;grid-template-columns:220px 1fr;gap:20px;padding:22px 26px}
+.tl b{font-family:var(--display);font-size:17px}
+.tl p{color:var(--muted)}
+.now{display:inline-block;margin-top:6px;padding:2px 8px;border:1px solid var(--line2);font-size:11px}
 
 /* comunidad */
-.comm{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:14px;margin-top:44px}
-.cc{padding:24px;border-radius:20px;background:var(--card);border:1px solid var(--line);display:flex;flex-direction:column;gap:8px;transition:transform .25s,border-color .25s}
-a.cc:hover{transform:translateY(-4px);border-color:var(--line2)}
-.cc .ci{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;font:700 15px var(--display);color:#fff}
-.cc h3{font-size:21px}
+.cc{display:flex;flex-direction:column;gap:10px;padding:26px;text-decoration:none;min-height:220px;transition:background .2s}
+a.cc:hover{background:var(--bg2)}
+.cc .ci{width:46px;height:46px;display:grid;place-items:center;font:700 14px var(--mono);color:#fff}
+.cc h3{font-size:20px}
 .cc p{color:var(--muted);font-size:15px;flex:1}
-.cc .go{font-weight:600;font-size:14px}
 .cc.soon{opacity:.55}
-.join{margin-top:64px;border-radius:28px;padding:56px 28px;text-align:center;background:linear-gradient(120deg,rgba(79,140,255,.22),rgba(162,89,255,.22)),var(--card);border:1px solid var(--line)}
-.join h2{font-size:clamp(28px,5vw,46px)}
-.join p{color:var(--muted);margin:12px auto 26px;max-width:520px}
+.join{margin-top:56px;border:1px solid var(--line);padding:56px 24px;text-align:center}
+.join p{color:var(--muted);margin:14px auto 30px;max-width:46ch}
+.join .ctas{grid-template-columns:1fr 1fr;max-width:640px}
 
-footer{border-top:1px solid var(--line);padding:32px 0 calc(32px + env(safe-area-inset-bottom,0px));color:var(--muted);font-size:14px}
+footer{border-top:1px solid var(--line);padding:30px 0 calc(30px + env(safe-area-inset-bottom,0px));color:var(--muted);font-size:14px}
 .foot{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.foot svg{width:26px;height:26px}
 
-/* animación de entrada: visible en reposo, solo se desplaza un poco */
 .rv{transition:transform .8s}
-.js .rv:not(.in){transform:translateY(18px)}
+.js .rv:not(.in){transform:translateY(16px)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.js .rv:not(.in){transform:none}}
 
-@media (max-width:900px){
-  .links{display:none;position:absolute;top:calc(66px + env(safe-area-inset-top,0px));left:0;right:0;flex-direction:column;gap:0;background:rgba(7,8,12,.97);border-bottom:1px solid var(--line);padding:6px max(20px,env(safe-area-inset-left,0px))}
-  .links.open{display:flex}
-  .links a{padding:14px 0;border-bottom:1px solid var(--line)}
-  .burger{display:block}
-  .nav-cta{display:none}
-  .about,.feature,.install,.gallery{grid-template-columns:1fr}
-  .avatar{max-width:300px;margin:0 auto}
-  section{padding:76px 0}
-  .hero{padding-top:120px}
+@media (max-width:980px){.g4{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:860px){
+  .nav a{display:none}
+  .burger{display:flex}
+  .feature,.about{grid-template-columns:1fr}
+  .feature .shot{border-right:0;border-bottom:1px solid var(--line)}
+  .about>div+div{border-left:0;border-top:1px solid var(--line)}
+  .tl>div{grid-template-columns:1fr;gap:4px}
+  .g2{grid-template-columns:1fr}
+  section{padding:72px 0}
 }
-@media (max-width:520px){
-  .stats{grid-template-columns:1fr}
-  .cta .btn{width:100%}
+@media (max-width:560px){
+  .f4,.f5{display:none}
+  .g4,.g3{grid-template-columns:1fr}
+  .join .ctas{grid-template-columns:1fr}
+  .btn{font-size:14px;letter-spacing:.13em;padding:0 16px}
 }
 </style>
 </head>
 <body>
 
-<nav id="nav">
-  <div class="wrap nav-in">
-    <a href="#" class="logo"><span class="mark"><i></i><i></i><i></i><i></i></span>Kcodosz</a>
-    <div class="links" id="links">
-      <a href="#photocraft">Photocraft</a>
-      <a href="#launcher">Launcher</a>
-      <a href="#apps">Apps</a>
-      <a href="#instalar">Instalar</a>
-      <a href="#comunidad">Comunidad</a>
-    </div>
-    <a class="btn btn-p nav-cta" href="#instalar">Instalar</a>
-    <button class="burger" id="burger" aria-label="Abrir el menú" aria-expanded="false">☰</button>
-  </div>
-</nav>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="mark" viewBox="0 0 100 100"><path d="M4 12h32l60 76H64zM64 12h32L36 88H4z" fill="currentColor"/></symbol>
+    <linearGradient id="gp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient>
+  </defs>
+</svg>
 
-<header class="hero">
-  <div class="blob b1"></div><div class="blob b2"></div><div class="gridbg"></div>
-  <div class="wrap">
-    <div class="pill"><b></b>Xispa Photocraft y el nuevo launcher ya funcionan</div>
-    <h1>Hola, soy <span class="grad">Kcodosz</span></h1>
-    <p class="lead">Creador de <strong>Xispa Studios</strong>. Estoy construyendo <strong>Xispa Creative Suite</strong>: aplicaciones creativas nativas para Linux, escritas desde cero en Rust, rápidas y sin suscripciones.</p>
-    <div class="cta">
-      <a class="btn btn-p" href="#photocraft">Ver Photocraft</a>
-      <a class="btn btn-g" href="#comunidad">Únete a la comunidad</a>
-    </div>
-    <div class="stats">
-      <div class="stat"><strong>18</strong><span>herramientas en Photocraft</span></div>
-      <div class="stat"><strong>15</strong><span>apps en el plan de la suite</span></div>
-      <div class="stat"><strong>100 %</strong><span>Rust nativo, sin Electron</span></div>
-    </div>
-    <div class="shot rv"><img src="img/photocraft-herramientas.jpg" width="1400" height="875" alt="Xispa Photocraft: imagen con texto, tampón de clonar y dedo aplicados, con los paneles de color, ajustes y capas"></div>
+<header class="top">
+  <div class="cells">
+    <a class="cell logo" href="#" aria-label="Inicio"><svg><use href="#mark"/></svg></a>
+    <nav class="cell grow nav caps" aria-label="Secciones">
+      <a href="#photocraft">Photocraft</a><a href="#launcher">Launcher</a><a href="#apps">Apps</a><a href="#instalar">Instalar</a><a href="#comunidad">Comunidad</a>
+    </nav>
+    <div class="cell"><button class="icon-btn" id="theme" aria-label="Cambiar entre tema claro y oscuro">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+    </button></div>
+    <div class="cell burger"><button class="icon-btn" id="burger" aria-label="Abrir el menú" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button></div>
+  </div>
+  <div class="menu caps" id="menu">
+    <a href="#photocraft">Photocraft</a><a href="#launcher">Launcher</a><a href="#apps">Apps</a><a href="#instalar">Instalar</a><a href="#comunidad">Comunidad</a>
   </div>
 </header>
 
-<section id="sobre-mi">
-  <div class="wrap about">
-    <div class="rv">
-      <div class="tag">Sobre mí</div>
-      <h2 class="sec-h">Código, diseño y comunidad.</h2>
-      <p class="sec-p">Soy Kcodosz, la persona detrás de Xispa Studios. Mi objetivo es que cualquiera pueda tener una suite creativa completa en su ordenador, sin pagar suscripciones y sin programas pesados.</p>
-      <div class="facts">
-        <div class="fact"><b>Rust nativo</b><small>Interfaz con egui. Arranca rápido y gasta poca memoria.</small></div>
-        <div class="fact"><b>Linux primero</b><small>Un paquete, un comando de instalación y acceso en el menú de aplicaciones.</small></div>
-        <div class="fact"><b>Hecho con cuidado</b><small>Pruebas automáticas que usan la interfaz miles de veces al azar para que nada falle.</small></div>
-      </div>
+<main>
+<section class="hero" style="border-top:0">
+  <div class="rings"></div>
+  <!-- Iconos flotantes de las apps (dibujos propios) -->
+  <div class="float f1" aria-hidden="true"><svg viewBox="0 0 100 100"><rect width="100" height="100" rx="24" fill="url(#gp)"/><circle cx="69" cy="31" r="11" fill="#fff"/><path d="M46 81l19-25 21 25z" fill="#fff" opacity=".78"/><path d="M14 81l28-38 25 38z" fill="#fff"/></svg></div>
+  <div class="float f2" aria-hidden="true"><svg viewBox="0 0 100 100"><rect width="100" height="100" rx="24" fill="#d9772f"/><path d="M50 16l22 34-22 34-22-34z" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round"/><circle cx="50" cy="52" r="7" fill="#fff"/></svg></div>
+  <div class="float f3" aria-hidden="true"><svg viewBox="0 0 100 100"><rect width="100" height="100" rx="24" fill="#16a34a"/><path d="M22 30h56M22 50h56M22 70h56M42 22v56M62 22v56" stroke="#fff" stroke-width="5" opacity=".9"/></svg></div>
+  <div class="float f4" aria-hidden="true"><svg viewBox="0 0 100 100"><rect width="100" height="100" rx="24" fill="#7c3aed"/><rect x="18" y="28" width="64" height="44" rx="6" fill="none" stroke="#fff" stroke-width="6"/><path d="M44 40l16 10-16 10z" fill="#fff"/></svg></div>
+  <div class="float f5" aria-hidden="true"><svg viewBox="0 0 100 100"><rect width="100" height="100" rx="24" fill="#0d9488"/><path d="M18 50h8l6-18 10 36 9-28 8 20 7-10h16" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+
+  <div class="wrap">
+    <div class="wordmark" role="img" aria-label="XISPA"><span><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#mark"/></svg>ISPA</span></div>
+    <h1>Herramientas creativas libres.</h1>
+    <p>Xispa Studios crea herramientas creativas para Linux, nativas y sin suscripciones. Las hace Kcodosz, junto a su comunidad.</p>
+    <div class="ctas">
+      <a class="btn btn-p" href="#instalar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13M6 11l6 6 6-6M5 21h14"/></svg>Descargar launcher</a>
+      <a class="btn btn-g" href="#apps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>Explorar las apps</a>
     </div>
-    <div class="avatar rv"><span class="grad">K</span></div>
+    <a class="more" href="https://github.com/XispasStudios/XispasInstaller">Código fuente y todas las descargas</a>
   </div>
 </section>
 
-<section id="photocraft" class="alt">
+<section id="sobre-mi">
   <div class="wrap">
-    <div class="rv">
-      <div class="tag">Disponible</div>
-      <h2 class="sec-h">Xispa <span class="grad">Photocraft</span></h2>
-      <p class="sec-p">El editor de imágenes de la suite. Capas, selecciones de cualquier forma, pinceles, texto y ajustes con vista previa, en una interfaz oscura pensada para trabajar.</p>
+    <span class="label caps rv">Sobre mí</span>
+    <h2 class="rv">Hola, soy Kcodosz.</h2>
+    <div class="about rv">
+      <div>
+        <p class="lead" style="margin-top:0">Soy la persona detrás de Xispa Studios. Quiero que cualquiera pueda tener una suite creativa completa en su ordenador, sin pagar suscripciones y sin programas pesados.</p>
+        <div class="facts">
+          <div><b>Rust nativo</b><small>Arranca rápido y gasta poca memoria. Sin Electron.</small></div>
+          <div><b>Linux primero</b><small>Un paquete, un comando de instalación y acceso en el menú.</small></div>
+          <div><b>Hecho con cuidado</b><small>Pruebas automáticas que usan la interfaz miles de veces al azar.</small></div>
+        </div>
+      </div>
+      <div><span class="big">K</span></div>
     </div>
-    <div class="feature">
-      <div class="shot rv"><img src="img/photocraft.jpg" width="1400" height="875" alt="Photocraft con una capa de dibujo, una elipse y el cielo ajustado con Tono y saturación" loading="lazy"></div>
-      <ul class="rv">
-        <li><span><b>Capas completas:</b> miniaturas, visibilidad, bloqueo, opacidad, 6 modos de fusión, fusionar y acoplar.</span></li>
-        <li><span><b>Selecciones de cualquier forma:</b> rectángulo, elipse, lazo y varita mágica. Mayús añade, Alt resta.</span></li>
-        <li><span><b>Ajustes con vista previa:</b> brillo y contraste, tono y saturación, posterizar, umbral, desenfoque y enfoque.</span></li>
-        <li><span><b>Texto</b> con las fuentes incluidas y las de tu sistema, en su propia capa.</span></li>
-        <li><span><b>Archivos:</b> abre PNG y JPEG, exporta PNG y JPEG y guarda proyectos <code>.xpc</code> con todas las capas.</span></li>
-        <li><span><b>Sin pérdidas:</b> deshacer de 40 pasos y copia de recuperación si algo falla.</span></li>
+  </div>
+</section>
+
+<section id="photocraft">
+  <div class="wrap">
+    <span class="label caps rv">Disponible</span>
+    <h2 class="rv">Xispa Photocraft</h2>
+    <p class="lead rv">El editor de imágenes de la suite: capas, selecciones de cualquier forma, pinceles, texto y ajustes con vista previa.</p>
+    <div class="feature rv">
+      <div class="shot"><img src="img/photocraft.jpg" width="1400" height="875" alt="Photocraft con una capa de dibujo, una elipse y el cielo ajustado con Tono y saturación"></div>
+      <ul>
+        <li><b>Capas</b>Miniaturas, visibilidad, bloqueo, opacidad, 6 modos de fusión, fusionar y acoplar.</li>
+        <li><b>Selecciones</b>Rectángulo, elipse, lazo y varita mágica. Mayús añade, Alt resta.</li>
+        <li><b>Ajustes</b>Brillo, contraste, tono, saturación, posterizar, umbral, desenfoque y enfoque.</li>
+        <li><b>Texto</b>Fuentes incluidas y del sistema, en su propia capa.</li>
+        <li><b>Archivos</b>PNG, JPEG y proyectos <code>.xpc</code> con todas las capas.</li>
       </ul>
     </div>
-
-    <div class="tools rv" id="tools"></div>
-
-    <div class="gallery">
-      <figure class="rv"><img src="img/photocraft-varita.jpg" width="1400" height="875" alt="La varita mágica selecciona el sol con su contorno" loading="lazy"><figcaption>La varita mágica selecciona por color; el contorno sigue la forma exacta.</figcaption></figure>
-      <figure class="rv"><img src="img/photocraft-ajustes.jpg" width="1400" height="875" alt="Tono y saturación aplicado solo a la zona seleccionada, con vista previa" loading="lazy"><figcaption>Los ajustes se ven en directo y solo afectan a la zona seleccionada.</figcaption></figure>
+    <div class="grid g3 rv" id="tools"></div>
+    <div class="grid g2">
+      <figure class="rv"><img src="img/photocraft-varita.jpg" width="1400" height="875" alt="La varita mágica selecciona el sol con su contorno exacto" loading="lazy"><figcaption>La varita mágica selecciona por color y el contorno sigue la forma exacta.</figcaption></figure>
+      <figure class="rv"><img src="img/photocraft-herramientas.jpg" width="1400" height="875" alt="Texto, tampón de clonar, sobreexponer y dedo aplicados sobre la imagen" loading="lazy"><figcaption>Texto, tampón de clonar, sobreexponer y dedo, con el diálogo apartado.</figcaption></figure>
     </div>
   </div>
 </section>
 
 <section id="launcher">
   <div class="wrap">
-    <div class="rv">
-      <div class="tag">Nuevo</div>
-      <h2 class="sec-h">Un launcher para toda la suite</h2>
-      <p class="sec-p">Desde el launcher instalas, abres, reinstalas y desinstalas cada aplicación. Busca por nombre, filtra por categoría y mira qué tienes instalado.</p>
-    </div>
-    <div class="feature">
-      <div class="shot rv"><img src="img/launcher.jpg" width="1400" height="902" alt="Launcher de Xispa Creative Suite con Photocraft instalada y el resto de apps en desarrollo" loading="lazy"></div>
-      <ul class="rv">
-        <li><span><b>Un clic para instalar:</b> copia la app, su icono y su acceso en el menú de aplicaciones.</span></li>
-        <li><span><b>Detecta lo instalado</b> aunque lo hayas instalado desde la terminal.</span></li>
-        <li><span><b>Desinstalar con confirmación</b>, sin tocar tus imágenes ni tus proyectos.</span></li>
-        <li><span><b>Las apps en desarrollo</b> aparecen ya, para que veas hacia dónde va la suite.</span></li>
+    <span class="label caps rv">Nuevo</span>
+    <h2 class="rv">El launcher</h2>
+    <p class="lead rv">Instala, abre, reinstala y desinstala cada aplicación. Busca por nombre, filtra por categoría y mira qué tienes instalado.</p>
+    <div class="feature rv">
+      <div class="shot"><img src="img/launcher.jpg" width="1400" height="902" alt="Launcher de Xispa Creative Suite con Photocraft instalada y el resto de apps en desarrollo" loading="lazy"></div>
+      <ul>
+        <li><b>Un clic</b>Instala la app, su icono y su acceso en el menú.</li>
+        <li><b>Siempre al día</b>Detecta lo instalado, también desde la terminal.</li>
+        <li><b>Sin sustos</b>Desinstalar pide confirmación y no toca tus archivos.</li>
+        <li><b>Toda la suite</b>Las apps en desarrollo ya aparecen en el catálogo.</li>
       </ul>
     </div>
   </div>
 </section>
 
-<section id="apps" class="alt">
+<section id="apps">
   <div class="wrap">
-    <div class="rv">
-      <div class="tag">La suite</div>
-      <h2 class="sec-h">Las 15 aplicaciones</h2>
-      <p class="sec-p">Cada una es un programa independiente. Se construyen de una en una, con el mismo cuidado que Photocraft.</p>
-    </div>
-    <div class="apps" id="app-list"></div>
+    <span class="label caps rv">La suite</span>
+    <h2 class="rv">Las 15 aplicaciones</h2>
+    <p class="lead rv">Cada una es un programa independiente. Se construyen de una en una, con el mismo cuidado que Photocraft.</p>
+    <div class="grid g3 rv" id="app-list"></div>
   </div>
 </section>
 
 <section id="instalar">
   <div class="wrap">
-    <div class="rv">
-      <div class="tag">Instalar</div>
-      <h2 class="sec-h">Pruébala en tu Linux</h2>
-      <p class="sec-p">El paquete incluye el launcher y Photocraft. Se crea a partir del código con un solo comando y se instala solo para tu usuario.</p>
-    </div>
-    <div class="install">
-      <div class="card rv">
+    <span class="label caps rv">Instalar</span>
+    <h2 class="rv">Pruébala en tu Linux</h2>
+    <p class="lead rv">El paquete incluye el launcher y Photocraft. Se crea a partir del código con un comando y se instala solo para tu usuario.</p>
+    <div class="grid g2 rv">
+      <div class="cell-pad step">
         <h3>1. Crear el paquete</h3>
-        <p>Necesitas Rust instalado (<code>rustup</code>).</p>
-        <div class="term"><div class="term-top"><i></i><i></i><i></i></div>
-<pre><span class="c">$</span> git clone https://github.com/XispasStudios/XispasInstaller
+        <p>Necesitas Rust (<code>rustup</code>).</p>
+        <div class="term"><span class="c">$</span> git clone https://github.com/XispasStudios/XispasInstaller
 <span class="c">$</span> cd XispasInstaller
 <span class="c">$</span> sh scripts/build-suite.sh
-<span class="d"># → dist/xispa-creative-suite-0.1.0-linux-x86_64.tar.gz</span></pre></div>
+<span class="d"># dist/xispa-creative-suite-0.1.0-linux-x86_64.tar.gz</span></div>
       </div>
-      <div class="card rv">
+      <div class="cell-pad step">
         <h3>2. Instalar</h3>
-        <p>Instala el launcher y las apps incluidas, con sus iconos y accesos del menú.</p>
-        <div class="term"><div class="term-top"><i></i><i></i><i></i></div>
-<pre><span class="c">$</span> tar xf xispa-creative-suite-*.tar.gz
+        <p>Instala el launcher y las apps incluidas, con iconos y menú.</p>
+        <div class="term"><span class="c">$</span> tar xf xispa-creative-suite-*.tar.gz
 <span class="c">$</span> ./xispa-creative-suite-*/instalar.sh
-<span class="d"># Abre «Xispa Creative Suite» desde el menú</span></pre></div>
+<span class="d"># Abre «Xispa Creative Suite» en el menú</span></div>
       </div>
-    </div>
-    <div class="cta rv" style="margin-top:28px;justify-content:flex-start">
-      <a class="btn btn-p" href="https://github.com/XispasStudios/XispasInstaller">Ver el código en GitHub</a>
     </div>
   </div>
 </section>
 
-<section id="historia" class="alt">
+<section id="historia">
   <div class="wrap">
-    <div class="rv">
-      <div class="tag">Historia</div>
-      <h2 class="sec-h">De Windows a Rust nativo</h2>
-      <p class="sec-p">Cada versión ha sido un paso hacia una suite más rápida y más libre.</p>
-    </div>
-    <div class="tl rv">
-      <div class="tl-i"><b>2026 · Nueva generación</b><span>Ahora</span><p>Aplicaciones escritas desde cero. Ya funcionan Xispa Photocraft, con 18 herramientas, y el nuevo launcher. Las demás apps están en desarrollo.</p></div>
-      <div class="tl-i"><b>Linux 2.0</b><p>Launcher en Rust con un catálogo de quince editores de terceros instalados por separado.</p></div>
-      <div class="tl-i"><b>Linux 1.0.x</b><p>Generación basada en Electron y motores WASM, con Notes, Canvas, Figstudio y Premiere Plus.</p></div>
-      <div class="tl-i"><b>Windows 0.3.78</b><p>La última edición para Windows. Se conserva como versión histórica.</p></div>
+    <span class="label caps rv">Historia</span>
+    <h2 class="rv">De Windows a Rust nativo</h2>
+    <div class="grid tl rv">
+      <div><div><b>2026</b><br><span class="now caps">Ahora</span></div><p>Nueva generación escrita desde cero: Xispa Photocraft, con 18 herramientas, y el nuevo launcher. Las demás apps están en desarrollo.</p></div>
+      <div><b>Linux 2.0</b><p>Launcher en Rust con un catálogo de quince editores de terceros instalados por separado.</p></div>
+      <div><b>Linux 1.0.x</b><p>Generación basada en Electron y motores WASM, con Notes, Canvas, Figstudio y Premiere Plus.</p></div>
+      <div><b>Windows 0.3.78</b><p>La última edición para Windows. Se conserva como versión histórica.</p></div>
     </div>
   </div>
 </section>
 
 <section id="comunidad">
   <div class="wrap">
-    <div class="rv">
-      <div class="tag">Comunidad</div>
-      <h2 class="sec-h">Hecho <span class="grad">con vosotros</span></h2>
-      <p class="sec-p">Ideas, errores, diseños y pruebas: la comunidad es parte del proyecto.</p>
-    </div>
-    <div class="comm" id="comm"></div>
+    <span class="label caps rv">Comunidad</span>
+    <h2 class="rv">Hecho con vosotros.</h2>
+    <p class="lead rv">Ideas, errores, diseños y pruebas: la comunidad es parte del proyecto.</p>
+    <div class="grid g4 rv" id="comm"></div>
     <div class="join rv">
-      <h2>¿Te apuntas?</h2>
+      <h2 style="font-size:clamp(26px,4.5vw,44px)">¿Te apuntas?</h2>
       <p>Prueba Photocraft, cuéntanos qué echas de menos y ayúdanos a decidir la próxima app.</p>
-      <div class="cta">
+      <div class="ctas">
         <a class="btn btn-p" href="#instalar">Instalar</a>
-        <a class="btn btn-g" href="https://github.com/XispasStudios/XispasInstaller/issues">Enviar una sugerencia</a>
+        <a class="btn btn-g" href="https://github.com/XispasStudios/XispasInstaller/issues">Enviar una idea</a>
       </div>
     </div>
   </div>
 </section>
+</main>
 
 <footer>
   <div class="wrap foot">
-    <a href="#" class="logo"><span class="mark"><i></i><i></i><i></i><i></i></span>Kcodosz</a>
+    <span style="display:flex;align-items:center;gap:10px;color:var(--text)"><svg aria-hidden="true"><use href="#mark"/></svg><b style="font-family:var(--display)">XISPA</b></span>
     <span>© <span id="y">2026</span> Kcodosz · Xispa Studios</span>
   </div>
 </footer>
 
 <script>
 document.documentElement.classList.add('js');
+
+/* Tema claro/oscuro: se recuerda en este navegador si es posible. */
+const root = document.documentElement;
+try { const t = localStorage.getItem('xispa-tema'); if (t) root.dataset.theme = t; } catch (e) {}
+document.getElementById('theme').onclick = () => {
+  const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  root.dataset.theme = dark ? 'light' : 'dark';
+  try { localStorage.setItem('xispa-tema', root.dataset.theme); } catch (e) {}
+};
+
+const burger = document.getElementById('burger'), menu = document.getElementById('menu');
+burger.onclick = () => { const o = menu.classList.toggle('open'); burger.setAttribute('aria-expanded', o); };
+menu.querySelectorAll('a').forEach(a => a.onclick = () => { menu.classList.remove('open'); burger.setAttribute('aria-expanded', false); });
 
 /* ===== Enlaces de comunidad: deja url vacía ("") y la tarjeta sale como «Próximamente». ===== */
 const COMMUNITY = [
@@ -364,28 +389,14 @@ const COMMUNITY = [
   {name:"YouTube", short:"YT", color:"#e11d48", text:"Tutoriales, novedades y directos del proyecto.", url:""},
   {name:"TikTok",  short:"TT", color:"#18181b", text:"Clips rápidos de lo que se puede hacer con la suite.", url:""},
 ];
-
 const TOOLS = [
-  ["V","Mover","Mueve la capa o lo seleccionado"],
-  ["M","Marco de selección","Rectangular o elíptico"],
-  ["L","Lazo","Selección a mano alzada"],
-  ["W","Varita mágica","Selecciona por color"],
-  ["C","Recortar","Conserva solo una zona"],
-  ["B","Pincel","Tamaño, dureza y flujo"],
-  ["E","Borrador","Borra a transparente"],
-  ["S","Tampón de clonar","Copia desde otro punto"],
-  ["R","Desenfocar","Suaviza bajo el pincel"],
-  ["O","Sobreexponer / subexponer","Aclara u oscurece"],
-  ["J","Dedo","Arrastra el color"],
-  ["K","Cubo de pintura","Relleno con tolerancia"],
-  ["G","Degradado","Entre dos colores"],
-  ["U","Formas y líneas","Rectángulo, elipse o línea"],
-  ["T","Texto","Fuentes incluidas y del sistema"],
-  ["I","Cuentagotas","Toma un color"],
-  ["H","Mano","Mueve la vista"],
-  ["Z","Zoom","Acerca y aleja"],
+  ["V","Mover","Mueve la capa o lo seleccionado"],["M","Marco de selección","Rectangular o elíptico"],["L","Lazo","Selección a mano alzada"],
+  ["W","Varita mágica","Selecciona por color"],["C","Recortar","Conserva solo una zona"],["B","Pincel","Tamaño, dureza y flujo"],
+  ["E","Borrador","Borra a transparente"],["S","Tampón de clonar","Copia desde otro punto"],["R","Desenfocar","Suaviza bajo el pincel"],
+  ["O","Sobreexponer / subexponer","Aclara u oscurece"],["J","Dedo","Arrastra el color"],["K","Cubo de pintura","Relleno con tolerancia"],
+  ["G","Degradado","Entre dos colores"],["U","Formas y líneas","Rectángulo, elipse o línea"],["T","Texto","Fuentes incluidas y del sistema"],
+  ["I","Cuentagotas","Toma un color"],["H","Mano","Mueve la vista"],["Z","Zoom","Acerca y aleja"],
 ];
-
 /* Estado real de cada app: solo Photocraft está disponible. */
 const APPS = [
   ["Photocraft","Edición de fotos",220,true],["Illustrate","Ilustración vectorial",32],["Premiere Plus","Edición de vídeo",265],
@@ -396,30 +407,22 @@ const APPS = [
 ];
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const initials = n => { const p = n.split(" "); return p.length > 1 ? p[0][0] + p[1][0] : n.slice(0, 2); };
+const photoIcon = '<svg class="ic" viewBox="0 0 100 100"><rect width="100" height="100" rx="24" fill="url(#gp)"/><circle cx="69" cy="31" r="11" fill="#fff"/><path d="M46 81l19-25 21 25z" fill="#fff" opacity=".78"/><path d="M14 81l28-38 25 38z" fill="#fff"/></svg>';
+const tile = (n, h) => `<svg class="ic" viewBox="0 0 100 100"><rect width="100" height="100" rx="24" fill="hsl(${h} 62% 48%)"/><text x="50" y="61" text-anchor="middle" font-family="Unbounded, Arial Black, sans-serif" font-weight="800" font-size="30" fill="#fff">${esc(initials(n))}</text></svg>`;
 
 document.getElementById('tools').innerHTML = TOOLS.map(([k,n,d]) =>
   `<div class="tool"><kbd>${k}</kbd><div><b>${esc(n)}</b><small>${esc(d)}</small></div></div>`).join('');
-
 document.getElementById('app-list').innerHTML = APPS.map(([n,d,h,ok]) =>
-  `<div class="app${ok ? '' : ' dev'}"><div class="ic" style="background:linear-gradient(160deg,hsl(${h} 75% 60%),hsl(${h+25} 70% 42%))">${esc(initials(n))}</div>
-   <div><b>Xispa ${esc(n)}</b><small>${esc(d)}</small><span class="badge ${ok ? 'ok' : 'dev'}">${ok ? 'Disponible' : 'En desarrollo'}</span></div></div>`).join('');
-
+  `<div class="app${ok ? '' : ' dev'}">${ok ? photoIcon : tile(n, h)}<div><b>${esc(n)}</b><small>${esc(d)}</small><span class="st caps ${ok ? 'ok' : 'dev'}">${ok ? 'Disponible' : 'En desarrollo'}</span></div></div>`).join('');
 document.getElementById('comm').innerHTML = COMMUNITY.map(c => {
   const soon = !c.url;
   const open = soon ? '<div class="cc soon">' : `<a class="cc" href="${esc(c.url)}" target="_blank" rel="noopener">`;
   return `${open}<div class="ci" style="background:${c.color}">${c.short}</div><h3>${esc(c.name)}</h3><p>${esc(c.text)}</p>
-    <span class="go">${soon ? 'Próximamente' : 'Entrar →'}</span>${soon ? '</div>' : '</a>'}`;
+    <span class="caps" style="font-size:12px">${soon ? 'Próximamente' : 'Entrar →'}</span>${soon ? '</div>' : '</a>'}`;
 }).join('');
-
 document.getElementById('y').textContent = new Date().getFullYear();
 
-const nav = document.getElementById('nav');
-addEventListener('scroll', () => nav.classList.toggle('scrolled', scrollY > 20), {passive:true});
-const links = document.getElementById('links'), burger = document.getElementById('burger');
-burger.onclick = () => { const o = links.classList.toggle('open'); burger.setAttribute('aria-expanded', o); };
-links.querySelectorAll('a').forEach(a => a.onclick = () => { links.classList.remove('open'); burger.setAttribute('aria-expanded', false); });
-
-const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), {threshold:.1});
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), {threshold:.08});
 document.querySelectorAll('.rv').forEach(el => io.observe(el));
 </script>
 </body>

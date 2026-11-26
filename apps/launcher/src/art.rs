@@ -11,8 +11,8 @@ pub fn hue_color(hue: f32, light: f32) -> Color32 {
 /// Logotipo de Xispa: una X angular formada por dos trazos con los extremos cortados en diagonal.
 /// Coordenadas en un cuadrado unidad.
 pub const MARK: [[(f32, f32); 4]; 2] = [
-    [(0.08, 0.14), (0.34, 0.14), (0.92, 0.86), (0.66, 0.86)],
-    [(0.66, 0.14), (0.92, 0.14), (0.34, 0.86), (0.08, 0.86)],
+    [(0.04, 0.12), (0.36, 0.12), (0.96, 0.88), (0.64, 0.88)],
+    [(0.64, 0.12), (0.96, 0.12), (0.36, 0.88), (0.04, 0.88)],
 ];
 
 /// Dibuja la X de Xispa en `r` con el color `c`.

@@ -131,11 +131,12 @@ impl LauncherApp {
 
     fn hero(&mut self, ui: &mut egui::Ui) {
         ui.add_space(30.0);
+        // El símbolo hace de X: «XISPA».
         ui.horizontal(|ui| {
-            let (r, _) = ui.allocate_exact_size(vec2(64.0, 64.0), Sense::hover());
-            art::paint_mark(ui.painter(), r, Color32::WHITE);
-            ui.add_space(6.0);
-            ui.label(theme::title("XISPA", 64.0).color(Color32::WHITE));
+            ui.spacing_mut().item_spacing.x = 0.0;
+            let (r, _) = ui.allocate_exact_size(vec2(62.0, 74.0), Sense::hover());
+            art::paint_mark(ui.painter(), r.translate(vec2(0.0, 2.0)), Color32::WHITE);
+            ui.label(theme::title("ISPA", 64.0).color(Color32::WHITE));
         });
         ui.add_space(6.0);
         ui.label(theme::title("Herramientas creativas libres.", 24.0).color(Color32::WHITE));
