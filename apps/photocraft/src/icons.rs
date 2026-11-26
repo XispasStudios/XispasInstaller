@@ -19,6 +19,13 @@ pub enum Icon {
     Picker,
     Hand,
     Zoom,
+    Lasso,
+    Wand,
+    Clone,
+    BlurDrop,
+    Dodge,
+    Smudge,
+    Text,
     Eye,
     EyeOff,
     Lock,
@@ -212,6 +219,53 @@ pub fn paint(p: &Painter, r: Rect, icon: Icon, c: Color32) {
             pen.line((15.0, 15.0), (20.5, 20.5), 2.8);
             pen.line((7.0, 10.0), (13.0, 10.0), 1.6);
             pen.line((10.0, 7.0), (10.0, 13.0), 1.6);
+        }
+        Icon::Lasso => {
+            let loop_pts: Vec<(f32, f32)> = (0..=20)
+                .map(|i| {
+                    let a = i as f32 / 20.0 * TAU;
+                    (12.5 + 8.5 * a.cos(), 9.0 + 5.5 * a.sin())
+                })
+                .collect();
+            pen.path(&loop_pts, 1.8, false);
+            pen.path(&[(7.0, 13.0), (6.0, 16.5), (8.5, 18.0), (7.0, 21.0)], 1.8, false);
+        }
+        Icon::Wand => {
+            pen.line((3.5, 20.5), (14.0, 10.0), 2.4);
+            for (a, b) in [((17.0, 2.5), (17.0, 6.0)), ((17.0, 11.0), (17.0, 14.5)), ((11.0, 8.5), (14.0, 8.5)), ((20.0, 8.5), (22.5, 8.5)), ((19.5, 4.5), (21.0, 3.0)), ((19.5, 12.5), (21.0, 14.0))] {
+                pen.line(a, b, 1.5);
+            }
+        }
+        Icon::Clone => {
+            // Tampón: mango, cuello y base
+            pen.rrect_fill(9.0, 2.5, 15.0, 8.5, 3.0, c);
+            pen.line((12.0, 8.5), (12.0, 12.5), 2.6);
+            pen.rrect_fill(4.0, 12.5, 20.0, 17.0, 1.5, c);
+            pen.line((5.0, 20.5), (19.0, 20.5), 1.6);
+        }
+        Icon::BlurDrop => {
+            // Gota: punta arriba y arco por debajo
+            let mut full = vec![(12.0, 2.5)];
+            full.extend((0..=24).map(|i| {
+                let a = -PI * 0.2 + i as f32 / 24.0 * PI * 1.4;
+                (12.0 + 6.5 * a.cos(), 14.5 + 6.5 * a.sin())
+            }));
+            pen.fill(&full, c);
+        }
+        Icon::Dodge => {
+            pen.ring(9.5, 9.0, 5.5, 1.9);
+            pen.line((13.5, 13.0), (20.5, 20.5), 2.2);
+        }
+        Icon::Smudge => {
+            // Dedo índice apuntando abajo a la izquierda
+            pen.line((18.5, 5.5), (8.0, 16.0), 4.2);
+            pen.dot(6.8, 17.2, 2.4);
+            pen.path(&[(15.0, 3.0), (21.0, 3.0), (21.0, 9.0)], 1.6, false);
+        }
+        Icon::Text => {
+            pen.line((4.5, 4.5), (19.5, 4.5), 2.4);
+            pen.line((12.0, 4.5), (12.0, 20.0), 2.4);
+            pen.line((9.0, 20.0), (15.0, 20.0), 1.8);
         }
         Icon::Eye | Icon::EyeOff => {
             let top: Vec<(f32, f32)> = (0..=14).map(|i| {

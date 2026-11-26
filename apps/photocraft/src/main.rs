@@ -7,6 +7,8 @@ mod icons;
 mod logo;
 mod paint;
 mod project;
+mod selection;
+mod text;
 mod theme;
 
 use std::path::PathBuf;

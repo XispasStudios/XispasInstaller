@@ -14,17 +14,26 @@ Editor de imágenes de Xispa Creative Suite, escrito desde cero en Rust con egui
 
 | Tecla | Herramienta | Qué hace |
 |---|---|---|
-| V | Mover | Mueve la capa activa o la zona seleccionada |
-| M | Selección rectangular | Limita pintura, rellenos y ajustes a la zona |
+| V | Mover | Mueve la capa activa o lo seleccionado |
+| M | Marco de selección | Rectangular o elíptico |
+| L | Lazo | Selección a mano alzada |
+| W | Varita mágica | Selecciona por color (tolerancia, contiguo, todas las capas) |
 | C | Recortar | Marca la zona a conservar; Intro aplica, Esc cancela |
 | B | Pincel | Tamaño, dureza y flujo |
 | E | Borrador | Borra a transparente |
+| S | Tampón de clonar | Alt+clic elige el origen; pinta copiando desde él |
+| R | Desenfocar | Suaviza bajo el pincel |
+| O | Sobreexponer / subexponer | Aclara u oscurece bajo el pincel |
+| J | Dedo | Arrastra el color |
 | K | Cubo de pintura | Relleno por zonas con tolerancia |
 | G | Degradado | Del color principal al secundario |
-| U | Formas | Rectángulo o elipse, relleno o contorno |
+| U | Formas y líneas | Rectángulo, elipse o línea; relleno o contorno |
+| T | Texto | Fuentes incluidas y del sistema; crea una capa de texto |
 | I | Cuentagotas | Toma un color de la imagen |
 | H | Mano | Mueve la vista (también Espacio o botón central) |
 | Z | Zoom | Clic acerca, Alt+clic aleja (también la rueda) |
+
+Las selecciones pueden tener cualquier forma y bordes suaves. Con Mayús se añade a la selección y con Alt se resta. Todas las herramientas de pintura, los rellenos y los ajustes respetan la selección. Selección → Invertir (Ctrl+Mayús+I).
 
 ## Capas, ajustes y archivos
 

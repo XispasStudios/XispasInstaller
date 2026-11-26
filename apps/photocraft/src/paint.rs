@@ -1,6 +1,7 @@
 //! Herramientas que pintan sobre una capa.
 
 use crate::document::IRect;
+use crate::selection::Selection;
 use image::RgbaImage;
 
 #[derive(Clone, Copy, Debug)]
@@ -43,6 +44,11 @@ fn blend_over(px: &mut [u8; 4], src: [f32; 3], a: f32) {
         px[c] = (v * 255.0).round().clamp(0.0, 255.0) as u8;
     }
     px[3] = (out_a * 255.0).round().clamp(0.0, 255.0) as u8;
+}
+
+/// Mezcla un color (0..1) con alfa `a` sobre un píxel.
+pub fn blend_px(px: &mut [u8; 4], col: [f32; 3], a: f32) {
+    blend_over(px, col, a);
 }
 
 /// Un toque del pincel centrado en (cx, cy). Devuelve la zona modificada.
@@ -154,6 +160,153 @@ pub fn linear_gradient(img: &mut RgbaImage, a: (f32, f32), b: (f32, f32), c0: [u
     }
 }
 
+/// Píxeles que toca un toque de pincel, con su intensidad (0..1).
+fn footprint(w: u32, h: u32, cx: f32, cy: f32, b: &Brush, clip: IRect) -> (IRect, Vec<(u32, u32, f32)>) {
+    let r = b.radius.max(0.5);
+    let rect = IRect::clamped(
+        (cx - r).floor() as i64,
+        (cy - r).floor() as i64,
+        (cx + r).ceil() as i64 + 1,
+        (cy + r).ceil() as i64 + 1,
+        w,
+        h,
+    )
+    .intersect(clip);
+    let mut out = Vec::new();
+    for y in rect.y0..rect.y1 {
+        for x in rect.x0..rect.x1 {
+            let dx = x as f32 + 0.5 - cx;
+            let dy = y as f32 + 0.5 - cy;
+            let a = falloff((dx * dx + dy * dy).sqrt(), r, b.hardness) * b.flow.clamp(0.0, 1.0);
+            if a > 0.0 {
+                out.push((x, y, a));
+            }
+        }
+    }
+    (rect, out)
+}
+
+/// Tampón de clonar: copia lo que hay en `source` desplazado (`off`) bajo el pincel.
+pub fn clone_stamp(img: &mut RgbaImage, source: &RgbaImage, cx: f32, cy: f32, off: (i64, i64), b: &Brush, clip: IRect) -> IRect {
+    let (w, h) = img.dimensions();
+    if source.dimensions() != (w, h) {
+        return IRect { x0: 0, y0: 0, x1: 0, y1: 0 };
+    }
+    let (rect, pts) = footprint(w, h, cx, cy, b, clip);
+    for (x, y, a) in pts {
+        let (sx, sy) = (x as i64 + off.0, y as i64 + off.1);
+        if sx < 0 || sy < 0 || sx >= w as i64 || sy >= h as i64 {
+            continue;
+        }
+        let s = source.get_pixel(sx as u32, sy as u32).0;
+        let sa = s[3] as f32 / 255.0;
+        let px = &mut img.get_pixel_mut(x, y).0;
+        if sa <= 0.0 {
+            // el origen es transparente: borra en la misma medida
+            px[3] = (px[3] as f32 * (1.0 - a)).round() as u8;
+        } else {
+            blend_over(px, [s[0] as f32 / 255.0, s[1] as f32 / 255.0, s[2] as f32 / 255.0], a * sa);
+        }
+    }
+    rect
+}
+
+/// Sobreexponer (aclarar) o subexponer (oscurecer) bajo el pincel.
+pub fn dodge_burn(img: &mut RgbaImage, cx: f32, cy: f32, b: &Brush, exposure: f32, dodge: bool, clip: IRect) -> IRect {
+    let (w, h) = img.dimensions();
+    let (rect, pts) = footprint(w, h, cx, cy, b, clip);
+    let k = exposure.clamp(0.0, 1.0) * 0.15;
+    for (x, y, a) in pts {
+        let px = &mut img.get_pixel_mut(x, y).0;
+        for c in px.iter_mut().take(3) {
+            let v = *c as f32 / 255.0;
+            let t = a * k;
+            let nv = if dodge { v + (1.0 - v) * t } else { v * (1.0 - t) };
+            *c = (nv * 255.0).round().clamp(0.0, 255.0) as u8;
+        }
+    }
+    rect
+}
+
+/// Desenfoque local bajo el pincel (media 5×5 mezclada según la intensidad).
+pub fn blur_stamp(img: &mut RgbaImage, cx: f32, cy: f32, b: &Brush, strength: f32, clip: IRect) -> IRect {
+    let (w, h) = img.dimensions();
+    let (rect, pts) = footprint(w, h, cx, cy, b, clip);
+    if rect.is_empty() {
+        return rect;
+    }
+    let src = img.clone();
+    let k = strength.clamp(0.0, 1.0) * 0.5;
+    for (x, y, a) in pts {
+        let mut acc = [0f32; 4];
+        let mut n = 0.0;
+        for yy in y.saturating_sub(2)..(y + 3).min(h) {
+            for xx in x.saturating_sub(2)..(x + 3).min(w) {
+                let p = src.get_pixel(xx, yy).0;
+                let pa = p[3] as f32;
+                for c in 0..3 {
+                    acc[c] += p[c] as f32 * pa;
+                }
+                acc[3] += pa;
+                n += 1.0;
+            }
+        }
+        if n == 0.0 {
+            continue;
+        }
+        let avg_a = acc[3] / n;
+        let avg = |c: usize| if acc[3] > 0.0 { acc[c] / acc[3] } else { 0.0 };
+        let t = a * k;
+        let px = &mut img.get_pixel_mut(x, y).0;
+        for (c, v) in px.iter_mut().take(3).enumerate() {
+            *v = (*v as f32 * (1.0 - t) + avg(c) * t).round().clamp(0.0, 255.0) as u8;
+        }
+        px[3] = (px[3] as f32 * (1.0 - t) + avg_a * t).round().clamp(0.0, 255.0) as u8;
+    }
+    rect
+}
+
+/// Dedo: arrastra el color desde (cx - dx, cy - dy) hacia (cx, cy).
+pub fn smudge_stamp(img: &mut RgbaImage, cx: f32, cy: f32, d: (f32, f32), b: &Brush, strength: f32, clip: IRect) -> IRect {
+    let (w, h) = img.dimensions();
+    let (rect, pts) = footprint(w, h, cx, cy, b, clip);
+    if rect.is_empty() {
+        return rect;
+    }
+    let src = img.clone();
+    let k = strength.clamp(0.0, 1.0);
+    for (x, y, a) in pts {
+        let sx = (x as f32 - d.0).round() as i64;
+        let sy = (y as f32 - d.1).round() as i64;
+        if sx < 0 || sy < 0 || sx >= w as i64 || sy >= h as i64 {
+            continue;
+        }
+        let s = src.get_pixel(sx as u32, sy as u32).0;
+        let t = a * k;
+        let px = &mut img.get_pixel_mut(x, y).0;
+        for c in 0..4 {
+            px[c] = (px[c] as f32 * (1.0 - t) + s[c] as f32 * t).round().clamp(0.0, 255.0) as u8;
+        }
+    }
+    rect
+}
+
+/// Pasa `f` por cada punto de un trazo (espaciado según el radio) y une las zonas.
+pub fn along(from: (f32, f32), to: (f32, f32), radius: f32, mut f: impl FnMut(f32, f32) -> IRect) -> Option<IRect> {
+    let (dx, dy) = (to.0 - from.0, to.1 - from.1);
+    let dist = (dx * dx + dy * dy).sqrt();
+    let steps = (dist / (radius * 0.25).max(0.5)).ceil() as usize;
+    let mut dirty: Option<IRect> = None;
+    for i in 1..=steps {
+        let t = i as f32 / steps as f32;
+        let r = f(from.0 + dx * t, from.1 + dy * t);
+        if !r.is_empty() {
+            dirty = Some(dirty.map_or(r, |d| d.union(r)));
+        }
+    }
+    dirty
+}
+
 /// Rectángulo o elipse (relleno o solo contorno de `stroke` px) dentro de `r`.
 pub fn shape(img: &mut RgbaImage, r: IRect, ellipse: bool, stroke: Option<f32>, color: [u8; 4], clip: IRect) -> IRect {
     let area = r.intersect(clip);
@@ -189,23 +342,30 @@ pub fn shape(img: &mut RgbaImage, r: IRect, ellipse: bool, stroke: Option<f32>, 
 }
 
 /// Desplaza el contenido de la capa (`dx`, `dy`) px; lo que sale se pierde.
-/// Con `area` solo se mueve esa zona y su hueco queda transparente.
-pub fn shift(original: &RgbaImage, dx: i64, dy: i64, area: Option<IRect>) -> RgbaImage {
+/// Con selección solo se mueve lo seleccionado y su hueco queda transparente.
+pub fn shift(original: &RgbaImage, dx: i64, dy: i64, sel: Option<&Selection>) -> RgbaImage {
     let (w, h) = original.dimensions();
-    let src = area.unwrap_or(IRect::full(w, h));
+    let sel = sel.filter(|s| s.dimensions() == (w, h));
+    let src = sel.map_or(IRect::full(w, h), |s| s.bounds);
     let mut out = original.clone();
+    let cut = |x: u32, y: u32| -> f32 { sel.map_or(1.0, |s| s.alpha(x, y) as f32 / 255.0) };
     for y in src.y0..src.y1 {
         for x in src.x0..src.x1 {
-            out.put_pixel(x, y, image::Rgba([0, 0, 0, 0]));
+            let m = cut(x, y);
+            if m > 0.0 {
+                let p = out.get_pixel_mut(x, y);
+                p.0[3] = (p.0[3] as f32 * (1.0 - m)).round() as u8;
+            }
         }
     }
     for y in src.y0..src.y1 {
         for x in src.x0..src.x1 {
+            let m = cut(x, y);
             let (nx, ny) = (x as i64 + dx, y as i64 + dy);
-            if nx >= 0 && ny >= 0 && nx < w as i64 && ny < h as i64 {
+            if m > 0.0 && nx >= 0 && ny >= 0 && nx < w as i64 && ny < h as i64 {
                 let p = *original.get_pixel(x, y);
-                if area.is_some() {
-                    blend_over(&mut out.get_pixel_mut(nx as u32, ny as u32).0, [p[0] as f32 / 255.0, p[1] as f32 / 255.0, p[2] as f32 / 255.0], p[3] as f32 / 255.0);
+                if sel.is_some() {
+                    blend_over(&mut out.get_pixel_mut(nx as u32, ny as u32).0, [p[0] as f32 / 255.0, p[1] as f32 / 255.0, p[2] as f32 / 255.0], p[3] as f32 / 255.0 * m);
                 } else {
                     out.put_pixel(nx as u32, ny as u32, p);
                 }
@@ -296,5 +456,38 @@ mod tests {
         let out = shift(&img, 2, 1, None);
         assert_eq!(out.get_pixel(3, 2).0, [9, 9, 9, 255]);
         assert_eq!(out.get_pixel(1, 1).0[3], 0);
+    }
+
+    #[test]
+    fn clone_dodge_blur_smudge() {
+        let clip = IRect::full(30, 30);
+        let mut src = RgbaImage::from_pixel(30, 30, Rgba([255, 255, 255, 255]));
+        src.put_pixel(5, 5, Rgba([255, 0, 0, 255]));
+        let mut img = src.clone();
+        let b = Brush { radius: 2.0, hardness: 1.0, flow: 1.0, color: [0, 0, 0, 255], erase: false };
+        clone_stamp(&mut img, &src, 20.0, 20.0, (-15, -15), &b, clip);
+        assert_eq!(img.get_pixel(20, 20).0, [255, 0, 0, 255]);
+
+        let mut g = RgbaImage::from_pixel(30, 30, Rgba([100, 100, 100, 255]));
+        dodge_burn(&mut g, 10.0, 10.0, &b, 1.0, true, clip);
+        assert!(g.get_pixel(10, 10).0[0] > 100);
+        dodge_burn(&mut g, 20.0, 20.0, &b, 1.0, false, clip);
+        assert!(g.get_pixel(20, 20).0[0] < 100);
+
+        let mut e = RgbaImage::from_pixel(30, 30, Rgba([0, 0, 0, 255]));
+        e.put_pixel(15, 15, Rgba([255, 255, 255, 255]));
+        blur_stamp(&mut e, 15.0, 15.0, &Brush { radius: 4.0, ..b }, 1.0, clip);
+        assert!(e.get_pixel(15, 15).0[0] < 255 && e.get_pixel(14, 15).0[0] > 0);
+
+        let mut m = RgbaImage::from_pixel(30, 30, Rgba([0, 0, 255, 255]));
+        for y in 0..30 {
+            for x in 0..10 {
+                m.put_pixel(x, y, Rgba([255, 0, 0, 255]));
+            }
+        }
+        smudge_stamp(&mut m, 11.0, 15.0, (3.0, 0.0), &b, 1.0, clip);
+        assert!(m.get_pixel(11, 15).0[0] > 100, "el rojo se ha arrastrado");
+        let n = along((0.0, 0.0), (10.0, 0.0), 2.0, |x, y| IRect::clamped(x as i64, y as i64, x as i64 + 1, y as i64 + 1, 30, 30));
+        assert_eq!(n.unwrap().x1, 11);
     }
 }

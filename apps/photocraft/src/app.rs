@@ -8,6 +8,7 @@ use crate::adjust::{self, Adjustment};
 use crate::document::{BlendMode, Document, IRect};
 use crate::icons::{self, Icon};
 use crate::paint::{self, Brush};
+use crate::selection::Selection;
 use crate::{project, theme};
 use eframe::egui::{
     self, pos2, vec2, Color32, ColorImage, CursorIcon, Key, KeyboardShortcut, Modifiers, PointerButton, Pos2, Rect,
@@ -20,42 +21,66 @@ use std::path::PathBuf;
 enum Tool {
     Move,
     Marquee,
+    Lasso,
+    Wand,
     Crop,
     Brush,
     Eraser,
+    Clone,
+    BlurBrush,
+    Dodge,
+    Smudge,
     Fill,
     Gradient,
     Shape,
+    Text,
     Picker,
     Hand,
     Zoom,
 }
 
 impl Tool {
-    const ALL: [Tool; 11] = [
+    const ALL: [Tool; 18] = [
         Tool::Move,
         Tool::Marquee,
+        Tool::Lasso,
+        Tool::Wand,
         Tool::Crop,
         Tool::Brush,
         Tool::Eraser,
+        Tool::Clone,
+        Tool::BlurBrush,
+        Tool::Dodge,
+        Tool::Smudge,
         Tool::Fill,
         Tool::Gradient,
         Tool::Shape,
+        Tool::Text,
         Tool::Picker,
         Tool::Hand,
         Tool::Zoom,
     ];
 
+    /// Índices tras los que se dibuja un separador en la barra.
+    const GROUP_ENDS: [usize; 3] = [4, 10, 14];
+
     fn label(self) -> &'static str {
         match self {
             Tool::Move => "Mover",
-            Tool::Marquee => "Selección rectangular",
+            Tool::Marquee => "Marco de selección",
+            Tool::Lasso => "Lazo",
+            Tool::Wand => "Varita mágica",
             Tool::Crop => "Recortar",
             Tool::Brush => "Pincel",
             Tool::Eraser => "Borrador",
+            Tool::Clone => "Tampón de clonar",
+            Tool::BlurBrush => "Desenfocar",
+            Tool::Dodge => "Sobreexponer / subexponer",
+            Tool::Smudge => "Dedo",
             Tool::Fill => "Cubo de pintura",
             Tool::Gradient => "Degradado",
-            Tool::Shape => "Formas",
+            Tool::Shape => "Formas y líneas",
+            Tool::Text => "Texto",
             Tool::Picker => "Cuentagotas",
             Tool::Hand => "Mano",
             Tool::Zoom => "Zoom",
@@ -66,12 +91,19 @@ impl Tool {
         match self {
             Tool::Move => Key::V,
             Tool::Marquee => Key::M,
+            Tool::Lasso => Key::L,
+            Tool::Wand => Key::W,
             Tool::Crop => Key::C,
             Tool::Brush => Key::B,
             Tool::Eraser => Key::E,
+            Tool::Clone => Key::S,
+            Tool::BlurBrush => Key::R,
+            Tool::Dodge => Key::O,
+            Tool::Smudge => Key::J,
             Tool::Fill => Key::K,
             Tool::Gradient => Key::G,
             Tool::Shape => Key::U,
+            Tool::Text => Key::T,
             Tool::Picker => Key::I,
             Tool::Hand => Key::H,
             Tool::Zoom => Key::Z,
@@ -82,12 +114,19 @@ impl Tool {
         match self {
             Tool::Move => Icon::Move,
             Tool::Marquee => Icon::Marquee,
+            Tool::Lasso => Icon::Lasso,
+            Tool::Wand => Icon::Wand,
             Tool::Crop => Icon::Crop,
             Tool::Brush => Icon::Brush,
             Tool::Eraser => Icon::Eraser,
+            Tool::Clone => Icon::Clone,
+            Tool::BlurBrush => Icon::BlurDrop,
+            Tool::Dodge => Icon::Dodge,
+            Tool::Smudge => Icon::Smudge,
             Tool::Fill => Icon::Fill,
             Tool::Gradient => Icon::Gradient,
             Tool::Shape => Icon::Shape,
+            Tool::Text => Icon::Text,
             Tool::Picker => Icon::Picker,
             Tool::Hand => Icon::Hand,
             Tool::Zoom => Icon::Zoom,
@@ -96,8 +135,30 @@ impl Tool {
 
     /// Herramientas que modifican píxeles de la capa activa.
     fn edits_pixels(self) -> bool {
-        matches!(self, Tool::Move | Tool::Brush | Tool::Eraser | Tool::Fill | Tool::Gradient | Tool::Shape)
+        matches!(
+            self,
+            Tool::Move | Tool::Brush | Tool::Eraser | Tool::Clone | Tool::BlurBrush | Tool::Dodge | Tool::Smudge | Tool::Fill | Tool::Gradient | Tool::Shape | Tool::Text
+        )
     }
+
+    /// Herramientas que pintan con la punta del pincel.
+    fn is_brush(self) -> bool {
+        matches!(self, Tool::Brush | Tool::Eraser | Tool::Clone | Tool::BlurBrush | Tool::Dodge | Tool::Smudge)
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum ShapeKind {
+    Rect,
+    Ellipse,
+    Line,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum SelMode {
+    New,
+    Add,
+    Subtract,
 }
 
 enum Pending {
@@ -114,6 +175,7 @@ enum Dialog {
     Shortcuts,
     About,
     Error(String),
+    Text { pos: (f32, f32), text: String, layer: usize },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -159,6 +221,8 @@ const PRESETS: [(&str, u32, u32); 6] = [
 ];
 
 type ImageOp = fn(&RgbaImage) -> RgbaImage;
+/// Contorno de la selección: (versión, tamaño del lienzo, segmentos).
+type OutlineCache = (u64, (u32, u32), Vec<[(u32, u32); 2]>);
 
 struct MoveDrag {
     original: RgbaImage,
@@ -175,7 +239,22 @@ pub struct PhotocraftApp {
     hardness: f32,
     flow: f32,
     tolerance: u8,
-    shape_ellipse: bool,
+    shape_kind: ShapeKind,
+    marquee_ellipse: bool,
+    sel_mode: SelMode,
+    wand_tolerance: u8,
+    wand_contiguous: bool,
+    wand_all_layers: bool,
+    lasso_pts: Vec<(f32, f32)>,
+    clone_src: Option<(f32, f32)>,
+    clone_offset: (i64, i64),
+    stroke_base: Option<RgbaImage>,
+    strength: f32,
+    burn: bool,
+    fonts: Vec<crate::text::FontEntry>,
+    font_idx: usize,
+    text_size: f32,
+    outline: Option<OutlineCache>,
     shape_filled: bool,
     shape_stroke: f32,
     zoom: f32,
@@ -271,7 +350,22 @@ impl PhotocraftApp {
             hardness: 0.7,
             flow: 1.0,
             tolerance: 32,
-            shape_ellipse: false,
+            shape_kind: ShapeKind::Rect,
+            marquee_ellipse: false,
+            sel_mode: SelMode::New,
+            wand_tolerance: 32,
+            wand_contiguous: true,
+            wand_all_layers: false,
+            lasso_pts: Vec::new(),
+            clone_src: None,
+            clone_offset: (0, 0),
+            stroke_base: None,
+            strength: 0.5,
+            burn: false,
+            fonts: Vec::new(),
+            font_idx: 0,
+            text_size: 64.0,
+            outline: None,
             shape_filled: true,
             shape_stroke: 6.0,
             zoom: 1.0,
@@ -523,13 +617,77 @@ impl PhotocraftApp {
     }
 
     fn select_all(&mut self) {
-        self.doc.selection = Some(self.doc.full_rect());
+        let full = self.doc.full_rect();
+        self.doc.set_selection(Selection::rect(full, self.doc.width, self.doc.height));
         self.status = "Todo seleccionado".into();
     }
 
     fn deselect(&mut self) {
-        self.doc.selection = None;
+        self.doc.set_selection(None);
         self.status = "Selección quitada".into();
+    }
+
+    fn invert_selection(&mut self) {
+        let inv = match &self.doc.selection {
+            Some(s) => s.inverted(),
+            None => Selection::rect(self.doc.full_rect(), self.doc.width, self.doc.height),
+        };
+        self.doc.set_selection(inv);
+        self.status = "Selección invertida".into();
+    }
+
+    /// Aplica una selección nueva según el modo (o Mayús = añadir, Alt = restar).
+    fn apply_selection(&mut self, new: Option<Selection>, shift: bool, alt: bool) {
+        let mode = if shift { SelMode::Add } else if alt { SelMode::Subtract } else { self.sel_mode };
+        let result = match (mode, &self.doc.selection, new) {
+            (SelMode::New, _, n) => n,
+            (SelMode::Add, Some(cur), Some(n)) => cur.combine(&n, true),
+            (SelMode::Add, None, n) => n,
+            (SelMode::Subtract, Some(cur), Some(n)) => cur.combine(&n, false),
+            (SelMode::Subtract, cur, None) => cur.clone(),
+            (SelMode::Subtract, None, Some(_)) => None,
+            (SelMode::Add, cur, None) => cur.clone(),
+        };
+        self.status = match &result {
+            Some(s) => format!("Selección de {} × {} px", s.bounds.width(), s.bounds.height()),
+            None => "Sin selección".into(),
+        };
+        self.doc.set_selection(result);
+    }
+
+    fn ensure_fonts(&mut self) {
+        if self.fonts.is_empty() {
+            self.fonts = crate::text::available_fonts();
+        }
+    }
+
+    /// Abre el diálogo de texto en `pos` con una capa nueva para la vista previa.
+    fn start_text(&mut self, pos: (f32, f32)) {
+        if !self.editable() {
+            return;
+        }
+        self.ensure_fonts();
+        if self.fonts.is_empty() {
+            self.dialog = Some(Dialog::Error("No se ha encontrado ninguna fuente.".into()));
+            return;
+        }
+        self.doc.add_layer();
+        self.doc.active_layer().name = "Texto".into();
+        let layer = self.doc.active;
+        self.dialog = Some(Dialog::Text { pos, text: String::new(), layer });
+    }
+
+    fn render_text_layer(&mut self, pos: (f32, f32), text: &str, layer: usize) {
+        let Some(font) = self.fonts.get(self.font_idx).map(|f| f.font.clone()) else { return };
+        // El texto va en su propia capa y no se recorta por la selección.
+        let clip = self.doc.full_rect();
+        let (w, h) = (self.doc.width, self.doc.height);
+        let Some(l) = self.doc.layers.get_mut(layer) else { return };
+        l.pixels = RgbaImage::new(w, h);
+        crate::text::draw(&mut l.pixels, &font, text, self.text_size, rgba(self.primary), pos, clip);
+        let name: String = text.lines().next().unwrap_or("").chars().take(24).collect();
+        l.name = if name.trim().is_empty() { "Texto".into() } else { name };
+        self.doc.mark_all_dirty();
     }
 
     fn apply_crop(&mut self) {
@@ -543,8 +701,8 @@ impl PhotocraftApp {
     }
 
     fn crop_to_selection(&mut self) {
-        if let Some(sel) = self.doc.selection {
-            self.crop_rect = Some(sel);
+        if let Some(sel) = &self.doc.selection {
+            self.crop_rect = Some(sel.bounds);
             self.apply_crop();
         }
     }
@@ -587,7 +745,9 @@ impl PhotocraftApp {
             if hit(cmd, Key::D) {
                 self.deselect();
             }
-            if hit(cmd, Key::I) {
+            if hit(cmd_shift, Key::I) {
+                self.invert_selection();
+            } else if hit(cmd, Key::I) {
                 self.quick_filter("Invertir", adjust::invert);
             }
         }
@@ -782,6 +942,10 @@ impl PhotocraftApp {
                     ui.close_menu();
                     self.deselect();
                 }
+                if ui.button("Invertir   Ctrl+Mayús+I").clicked() {
+                    ui.close_menu();
+                    self.invert_selection();
+                }
             });
             ui.menu_button("Ajustes", |ui| {
                 for (_, name, a) in adjust_dialogs() {
@@ -865,30 +1029,40 @@ impl PhotocraftApp {
             icons::paint(ui.painter(), r, self.tool.icon(), theme::ACCENT_HOVER);
             ui.label(RichText::new(self.tool.label()).strong());
             ui.separator();
+            let has_sel = self.doc.selection.is_some();
             match self.tool {
                 Tool::Move => {
-                    ui.label(if self.doc.selection.is_some() {
-                        "Arrastra para mover la zona seleccionada de la capa activa."
+                    ui.label(if has_sel {
+                        "Arrastra para mover lo seleccionado en la capa activa."
                     } else {
                         "Arrastra para mover la capa activa."
                     });
                 }
-                Tool::Marquee => {
-                    match self.doc.selection {
-                        Some(s) => ui.label(format!("Selección: {} × {} px en ({}, {})", s.width(), s.height(), s.x0, s.y0)),
-                        None => ui.label("Arrastra para seleccionar. Las herramientas solo actúan dentro."),
-                    };
-                    if ui.button("Seleccionar todo").clicked() {
-                        self.select_all();
+                Tool::Marquee | Tool::Lasso | Tool::Wand => {
+                    if self.tool == Tool::Marquee {
+                        ui.selectable_value(&mut self.marquee_ellipse, false, "Rectangular");
+                        ui.selectable_value(&mut self.marquee_ellipse, true, "Elíptico");
+                        ui.separator();
                     }
-                    if ui.add_enabled(self.doc.selection.is_some(), egui::Button::new("Deseleccionar")).clicked() {
+                    if self.tool == Tool::Wand {
+                        ui.label("Tolerancia");
+                        ui.add(egui::DragValue::new(&mut self.wand_tolerance).range(0..=255));
+                        ui.checkbox(&mut self.wand_contiguous, "Contiguo");
+                        ui.checkbox(&mut self.wand_all_layers, "Todas las capas");
+                        ui.separator();
+                    }
+                    ui.selectable_value(&mut self.sel_mode, SelMode::New, "Nueva");
+                    ui.selectable_value(&mut self.sel_mode, SelMode::Add, "Añadir (Mayús)");
+                    ui.selectable_value(&mut self.sel_mode, SelMode::Subtract, "Restar (Alt)");
+                    ui.separator();
+                    if ui.add_enabled(has_sel, egui::Button::new("Invertir")).clicked() {
+                        self.invert_selection();
+                    }
+                    if ui.add_enabled(has_sel, egui::Button::new("Deseleccionar")).clicked() {
                         self.deselect();
                     }
-                    if ui.add_enabled(self.doc.selection.is_some(), egui::Button::new("Recortar a la selección")).clicked() {
+                    if ui.add_enabled(has_sel, egui::Button::new("Recortar")).clicked() {
                         self.crop_to_selection();
-                    }
-                    if ui.add_enabled(self.doc.selection.is_some(), egui::Button::new("Borrar contenido")).clicked() {
-                        self.clear_area();
                     }
                 }
                 Tool::Crop => match self.crop_rect {
@@ -905,7 +1079,7 @@ impl PhotocraftApp {
                         ui.label("Arrastra sobre la imagen para marcar la zona que quieres conservar.");
                     }
                 },
-                Tool::Brush | Tool::Eraser => {
+                Tool::Brush | Tool::Eraser | Tool::Clone | Tool::BlurBrush | Tool::Dodge | Tool::Smudge => {
                     ui.label("Tamaño");
                     ui.add(egui::DragValue::new(&mut self.size).range(1.0..=500.0).speed(0.5).suffix(" px"));
                     ui.label("Dureza");
@@ -913,12 +1087,38 @@ impl PhotocraftApp {
                     if ui.add(egui::DragValue::new(&mut hard).range(0.0..=100.0).suffix(" %")).changed() {
                         self.hardness = hard / 100.0;
                     }
-                    ui.label("Flujo");
-                    let mut flow = self.flow * 100.0;
-                    if ui.add(egui::DragValue::new(&mut flow).range(1.0..=100.0).suffix(" %")).changed() {
-                        self.flow = flow / 100.0;
+                    match self.tool {
+                        Tool::Brush | Tool::Eraser | Tool::Clone => {
+                            ui.label("Flujo");
+                            let mut flow = self.flow * 100.0;
+                            if ui.add(egui::DragValue::new(&mut flow).range(1.0..=100.0).suffix(" %")).changed() {
+                                self.flow = flow / 100.0;
+                            }
+                        }
+                        Tool::Dodge => {
+                            ui.selectable_value(&mut self.burn, false, "Sobreexponer");
+                            ui.selectable_value(&mut self.burn, true, "Subexponer");
+                            ui.label("Exposición");
+                            let mut e = self.strength * 100.0;
+                            if ui.add(egui::DragValue::new(&mut e).range(1.0..=100.0).suffix(" %")).changed() {
+                                self.strength = e / 100.0;
+                            }
+                        }
+                        _ => {
+                            ui.label("Intensidad");
+                            let mut e = self.strength * 100.0;
+                            if ui.add(egui::DragValue::new(&mut e).range(1.0..=100.0).suffix(" %")).changed() {
+                                self.strength = e / 100.0;
+                            }
+                        }
                     }
-                    ui.add(egui::Slider::new(&mut self.size, 1.0..=500.0).logarithmic(true).show_value(false));
+                    if self.tool == Tool::Clone {
+                        ui.separator();
+                        ui.label(match self.clone_src {
+                            Some((x, y)) => format!("Origen: {:.0}, {:.0} · Alt+clic para cambiarlo", x, y),
+                            None => "Alt+clic para elegir el origen".into(),
+                        });
+                    }
                 }
                 Tool::Fill => {
                     ui.label("Tolerancia");
@@ -928,15 +1128,31 @@ impl PhotocraftApp {
                     ui.label("Del color principal al secundario. Arrastra sobre el lienzo.");
                 }
                 Tool::Shape => {
-                    ui.selectable_value(&mut self.shape_ellipse, false, "Rectángulo");
-                    ui.selectable_value(&mut self.shape_ellipse, true, "Elipse");
+                    ui.selectable_value(&mut self.shape_kind, ShapeKind::Rect, "Rectángulo");
+                    ui.selectable_value(&mut self.shape_kind, ShapeKind::Ellipse, "Elipse");
+                    ui.selectable_value(&mut self.shape_kind, ShapeKind::Line, "Línea");
                     ui.separator();
-                    ui.selectable_value(&mut self.shape_filled, true, "Relleno");
-                    ui.selectable_value(&mut self.shape_filled, false, "Contorno");
-                    if !self.shape_filled {
+                    if self.shape_kind != ShapeKind::Line {
+                        ui.selectable_value(&mut self.shape_filled, true, "Relleno");
+                        ui.selectable_value(&mut self.shape_filled, false, "Contorno");
+                    }
+                    if self.shape_kind == ShapeKind::Line || !self.shape_filled {
                         ui.label("Grosor");
                         ui.add(egui::DragValue::new(&mut self.shape_stroke).range(1.0..=200.0).suffix(" px"));
                     }
+                }
+                Tool::Text => {
+                    self.ensure_fonts();
+                    ui.label("Fuente");
+                    let name = self.fonts.get(self.font_idx).map(|f| f.name.clone()).unwrap_or_default();
+                    egui::ComboBox::from_id_salt("fuente-barra").width(200.0).selected_text(name).show_ui(ui, |ui| {
+                        for (i, f) in self.fonts.iter().enumerate() {
+                            ui.selectable_value(&mut self.font_idx, i, &f.name);
+                        }
+                    });
+                    ui.label("Tamaño");
+                    ui.add(egui::DragValue::new(&mut self.text_size).range(4.0..=1000.0).suffix(" px"));
+                    ui.label("Haz clic en la imagen donde quieras escribir.");
                 }
                 Tool::Picker => {
                     ui.label("Haz clic en la imagen para tomar su color como principal.");
@@ -969,7 +1185,7 @@ impl PhotocraftApp {
         ui.vertical_centered(|ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
             for (i, t) in Tool::ALL.into_iter().enumerate() {
-                if matches!(i, 3 | 8) {
+                if i > 0 && Tool::GROUP_ENDS.contains(&(i - 1)) {
                     ui.add_space(4.0);
                     ui.separator();
                     ui.add_space(2.0);
@@ -1251,8 +1467,8 @@ impl PhotocraftApp {
             if let Some((x, y)) = self.hover_px {
                 s += &format!("  ·  x {x}, y {y}");
             }
-            if let Some(sel) = self.doc.selection {
-                s += &format!("  ·  selección {} × {}", sel.width(), sel.height());
+            if let Some(sel) = &self.doc.selection {
+                s += &format!("  ·  selección {} × {}", sel.bounds.width(), sel.bounds.height());
             }
             ui.label(RichText::new(s).color(theme::MUTED).monospace());
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -1351,10 +1567,24 @@ impl PhotocraftApp {
         let screen_rect = move |r: IRect| Rect::from_min_max(to_screen(r.x0 as f32, r.y0 as f32), to_screen(r.x1 as f32, r.y1 as f32));
         self.hover_px = hover.map(to_img).and_then(|(x, y)| (x >= 0.0 && y >= 0.0 && x < w && y < h).then_some((x as u32, y as u32)));
 
-        // Selección: líneas discontinuas blancas y negras
-        if let Some(sel) = self.doc.selection {
-            draw_marching(&painter, screen_rect(sel), ctx.input(|i| i.time));
-            ctx.request_repaint_after(std::time::Duration::from_millis(120));
+        // Contorno de la selección (en caché hasta que cambie)
+        let move_off = self.move_drag.as_ref().map_or((0.0, 0.0), |m| (m.offset.0 as f32, m.offset.1 as f32));
+        if let Some(sel) = &self.doc.selection {
+            let key = (self.doc.selection_rev, (self.doc.width, self.doc.height));
+            if self.outline.as_ref().is_none_or(|(r, d, _)| (*r, *d) != key) {
+                self.outline = Some((key.0, key.1, sel.outline()));
+            }
+            let bounds = sel.bounds;
+            if let Some((_, _, segs)) = &self.outline {
+                let shifted = |x: u32, y: u32| to_screen(x as f32 + move_off.0, y as f32 + move_off.1);
+                if segs.len() > 30_000 {
+                    let r = Rect::from_min_max(shifted(bounds.x0, bounds.y0), shifted(bounds.x1, bounds.y1));
+                    draw_marching(&painter, r, ctx.input(|i| i.time));
+                } else {
+                    draw_outline(&painter, segs, shifted, ctx.input(|i| i.time));
+                }
+            }
+            ctx.request_repaint_after(std::time::Duration::from_millis(150));
         }
         // Zona de recorte: oscurece lo que se descartará
         if let Some(cr) = self.crop_rect {
@@ -1373,13 +1603,29 @@ impl PhotocraftApp {
                 painter.line_segment([pos2(keep.left(), y), pos2(keep.right(), y)], Stroke::new(1.0_f32, Color32::from_white_alpha(90)));
             }
         }
+        // Origen del tampón de clonar
+        if self.tool == Tool::Clone {
+            let src = if self.stroking {
+                hover.map(to_img).map(|p| (p.0 + self.clone_offset.0 as f32, p.1 + self.clone_offset.1 as f32))
+            } else {
+                self.clone_src
+            };
+            if let Some((sx, sy)) = src {
+                let c = to_screen(sx, sy);
+                for st in [Stroke::new(3.0_f32, Color32::from_black_alpha(160)), Stroke::new(1.2_f32, Color32::WHITE)] {
+                    painter.line_segment([c - vec2(8.0, 0.0), c + vec2(8.0, 0.0)], st);
+                    painter.line_segment([c - vec2(0.0, 8.0), c + vec2(0.0, 8.0)], st);
+                }
+            }
+        }
 
         if !interactive {
             return;
         }
 
-        let (space, middle, primary_down, alt) =
-            ctx.input(|i| (i.key_down(Key::Space), i.pointer.middle_down(), i.pointer.primary_down(), i.modifiers.alt));
+        let (space, middle, primary_down, mods) =
+            ctx.input(|i| (i.key_down(Key::Space), i.pointer.middle_down(), i.pointer.primary_down(), i.modifiers));
+        let alt = mods.alt;
         let space = space && !ctx.wants_keyboard_input();
         if self.tool == Tool::Hand || space || middle {
             if resp.hovered() {
@@ -1400,6 +1646,7 @@ impl PhotocraftApp {
         if resp.hovered() {
             ctx.set_cursor_icon(match self.tool {
                 Tool::Move => CursorIcon::Move,
+                Tool::Text => CursorIcon::Text,
                 Tool::Zoom => {
                     if alt {
                         CursorIcon::ZoomOut
@@ -1411,40 +1658,34 @@ impl PhotocraftApp {
             });
         }
 
-        // Una herramienta de pintura sobre capa bloqueada solo avisa.
-        if self.tool.edits_pixels() && (resp.drag_started_by(PointerButton::Primary) || resp.clicked_by(PointerButton::Primary)) && !self.editable() {
-            return;
-        }
-        if self.tool.edits_pixels() && self.doc.layers[self.doc.active].locked {
-            return;
+        // Una herramienta que pinta sobre una capa bloqueada solo avisa.
+        let clone_pick = self.tool == Tool::Clone && alt;
+        if self.tool.edits_pixels() && !clone_pick {
+            if (resp.drag_started_by(PointerButton::Primary) || resp.clicked_by(PointerButton::Primary)) && !self.editable() {
+                return;
+            }
+            if self.doc.layers[self.doc.active].locked {
+                return;
+            }
         }
 
         match self.tool {
-            Tool::Brush | Tool::Eraser => {
-                if pressed {
+            t if t.is_brush() => {
+                if clone_pick {
+                    if (resp.clicked_by(PointerButton::Primary) || resp.drag_started_by(PointerButton::Primary))
+                        && let Some(p) = pointer {
+                            let ip = to_img(p);
+                            self.clone_src = Some((ip.0.clamp(0.0, w), ip.1.clamp(0.0, h)));
+                            self.status = "Origen del tampón elegido".into();
+                        }
+                } else if pressed {
                     if let Some(p) = pointer {
                         let ip = to_img(p);
-                        let brush = Brush {
-                            radius: self.size / 2.0,
-                            hardness: self.hardness,
-                            flow: self.flow,
-                            color: rgba(self.primary),
-                            erase: self.tool == Tool::Eraser,
-                        };
-                        let rect = if !self.stroking {
-                            self.doc.checkpoint_layer();
-                            self.stroking = true;
-                            Some(paint::stamp(&mut self.doc.active_layer().pixels, ip.0, ip.1, &brush, clip))
-                        } else {
-                            paint::stroke(&mut self.doc.active_layer().pixels, self.last_pos, ip, &brush, clip)
-                        };
-                        self.last_pos = ip;
-                        if let Some(r) = rect {
-                            self.doc.mark_dirty(r);
-                        }
+                        self.brush_step(t, ip, clip);
                     }
-                } else {
+                } else if self.stroking {
                     self.stroking = false;
+                    self.stroke_base = None;
                 }
                 if let Some(c) = hover {
                     let r = (self.size / 2.0 * self.zoom).max(1.5);
@@ -1457,7 +1698,10 @@ impl PhotocraftApp {
                     && let Some((x, y)) = self.hover_px {
                         let before = self.doc.active_layer().pixels.clone();
                         let (col, tol) = (rgba(self.primary), self.tolerance);
-                        if let Some(r) = paint::flood_fill(&mut self.doc.active_layer().pixels, x, y, col, tol, clip) {
+                        if let Some(r) = paint::flood_fill(&mut self.doc.layers[self.doc.active].pixels, x, y, col, tol, clip) {
+                            if let Some(sel) = &self.doc.selection {
+                                sel.apply(&before, &mut self.doc.layers[self.doc.active].pixels, r);
+                            }
                             self.doc.checkpoint_layer_with(before);
                             self.doc.mark_dirty(r);
                         }
@@ -1476,66 +1720,118 @@ impl PhotocraftApp {
                         self.zoom_at(area, c, if alt { 1.0 / 1.5 } else { 1.5 });
                     }
             }
+            Tool::Text => {
+                if resp.clicked_by(PointerButton::Primary)
+                    && let Some(p) = pointer {
+                        let ip = to_img(p);
+                        if ip.0 >= 0.0 && ip.1 >= 0.0 && ip.0 < w && ip.1 < h {
+                            self.start_text(ip);
+                        }
+                    }
+            }
+            Tool::Wand => {
+                if resp.clicked_by(PointerButton::Primary)
+                    && let Some((x, y)) = self.hover_px {
+                        let src = if self.wand_all_layers { self.doc.composite() } else { self.doc.layers[self.doc.active].pixels.clone() };
+                        let sel = Selection::magic_wand(&src, x, y, self.wand_tolerance, self.wand_contiguous);
+                        self.apply_selection(sel, mods.shift, alt);
+                    }
+            }
+            Tool::Lasso => {
+                if resp.drag_started_by(PointerButton::Primary) {
+                    self.lasso_pts = pointer.map(to_img).into_iter().collect();
+                }
+                if !self.lasso_pts.is_empty() {
+                    if let Some(p) = pointer {
+                        let ip = to_img(p);
+                        let far = self.lasso_pts.last().is_none_or(|l| ((l.0 - ip.0).powi(2) + (l.1 - ip.1).powi(2)).sqrt() * self.zoom > 2.0);
+                        if far && resp.dragged() {
+                            self.lasso_pts.push(ip);
+                        }
+                    }
+                    let pts: Vec<Pos2> = self.lasso_pts.iter().map(|&(x, y)| to_screen(x, y)).collect();
+                    painter.add(egui::Shape::line(pts.clone(), Stroke::new(2.5_f32, Color32::from_black_alpha(160))));
+                    painter.add(egui::Shape::line(pts, Stroke::new(1.0_f32, Color32::WHITE)));
+                    if resp.drag_stopped() {
+                        let pts = std::mem::take(&mut self.lasso_pts);
+                        let sel = Selection::polygon(&pts, dw, dh);
+                        self.apply_selection(sel, mods.shift, alt);
+                    }
+                }
+                if resp.clicked_by(PointerButton::Primary) && self.sel_mode == SelMode::New && !mods.shift && !alt {
+                    self.deselect();
+                }
+            }
             Tool::Hand => {}
             Tool::Move => {
+                if self.move_drag.as_ref().is_some_and(|md| md.original.dimensions() != (dw, dh)) {
+                    self.move_drag = None;
+                }
                 if resp.drag_started_by(PointerButton::Primary)
                     && let Some(p) = pointer {
                         self.doc.checkpoint_layer();
                         self.move_drag = Some(MoveDrag { original: self.doc.active_layer().pixels.clone(), start: to_img(p), offset: (0, 0) });
                     }
-                if self.move_drag.as_ref().is_some_and(|md| md.original.dimensions() != (dw, dh)) {
-                    self.move_drag = None;
-                }
                 if let (Some(md), Some(p)) = (&mut self.move_drag, pointer) {
                     let ip = to_img(p);
                     let off = ((ip.0 - md.start.0).round() as i64, (ip.1 - md.start.1).round() as i64);
                     if off != md.offset {
                         md.offset = off;
-                        let shifted = paint::shift(&md.original, off.0, off.1, self.doc.selection);
+                        let shifted = paint::shift(&md.original, off.0, off.1, self.doc.selection.as_ref());
                         self.doc.layers[self.doc.active].pixels = shifted;
                         self.doc.mark_all_dirty();
-                    }
-                    if let Some(sel) = self.doc.selection {
-                        let moved = IRect::clamped(sel.x0 as i64 + off.0, sel.y0 as i64 + off.1, sel.x1 as i64 + off.0, sel.y1 as i64 + off.1, dw, dh);
-                        draw_marching(&painter, screen_rect(moved), ctx.input(|i| i.time));
                     }
                 }
                 if resp.drag_stopped()
                     && let Some(md) = self.move_drag.take() {
-                        if let Some(sel) = self.doc.selection {
-                            let (ox, oy) = md.offset;
-                            let moved = IRect::clamped(sel.x0 as i64 + ox, sel.y0 as i64 + oy, sel.x1 as i64 + ox, sel.y1 as i64 + oy, dw, dh);
-                            self.doc.selection = (!moved.is_empty()).then_some(moved);
+                        let moved = self.doc.selection.as_ref().map(|s| s.translated(md.offset.0, md.offset.1));
+                        if let Some(moved) = moved {
+                            self.doc.set_selection(moved);
                         }
-                        self.status = format!("Movido {} , {} px", md.offset.0, md.offset.1);
+                        self.status = format!("Movido {}, {} px", md.offset.0, md.offset.1);
                     }
             }
             Tool::Marquee | Tool::Crop | Tool::Shape | Tool::Gradient => {
                 if resp.drag_started_by(PointerButton::Primary) {
                     self.drag_from = pointer.map(to_img);
                 }
-                if self.tool == Tool::Marquee && resp.clicked_by(PointerButton::Primary) {
+                if self.tool == Tool::Marquee && resp.clicked_by(PointerButton::Primary) && self.sel_mode == SelMode::New && !mods.shift && !alt {
                     self.deselect();
                 }
                 if let (Some(from), Some(p)) = (self.drag_from, pointer) {
                     let to = to_img(p);
                     let r = rect_between(from, to, dw, dh);
+                    let sr = screen_rect(r);
+                    let ellipse_pts = |sr: Rect| -> Vec<Pos2> {
+                        (0..64)
+                            .map(|k| {
+                                let a = k as f32 / 64.0 * std::f32::consts::TAU;
+                                sr.center() + vec2(a.cos() * sr.width() / 2.0, a.sin() * sr.height() / 2.0)
+                            })
+                            .collect()
+                    };
                     match self.tool {
-                        Tool::Marquee => draw_marching(&painter, screen_rect(r), 0.0),
+                        Tool::Marquee => {
+                            if self.marquee_ellipse {
+                                painter.add(egui::Shape::closed_line(ellipse_pts(sr), Stroke::new(2.5_f32, Color32::from_black_alpha(160))));
+                                painter.add(egui::Shape::closed_line(ellipse_pts(sr), Stroke::new(1.0_f32, Color32::WHITE)));
+                            } else {
+                                draw_marching(&painter, sr, 0.0);
+                            }
+                        }
                         Tool::Crop => self.crop_rect = Some(r),
                         Tool::Shape => {
-                            let sr = screen_rect(r);
                             let st = Stroke::new(1.5_f32, self.primary);
-                            if self.shape_ellipse {
-                                let pts: Vec<Pos2> = (0..64)
-                                    .map(|k| {
-                                        let a = k as f32 / 64.0 * std::f32::consts::TAU;
-                                        sr.center() + vec2(a.cos() * sr.width() / 2.0, a.sin() * sr.height() / 2.0)
-                                    })
-                                    .collect();
-                                painter.add(egui::Shape::closed_line(pts, st));
-                            } else {
-                                painter.rect_stroke(sr, 0.0, st);
+                            match self.shape_kind {
+                                ShapeKind::Ellipse => {
+                                    painter.add(egui::Shape::closed_line(ellipse_pts(sr), st));
+                                }
+                                ShapeKind::Rect => {
+                                    painter.rect_stroke(sr, 0.0, st);
+                                }
+                                ShapeKind::Line => {
+                                    painter.line_segment([to_screen(from.0, from.1), p], Stroke::new((self.shape_stroke * self.zoom).max(1.0), self.primary));
+                                }
                             }
                         }
                         Tool::Gradient => {
@@ -1551,7 +1847,8 @@ impl PhotocraftApp {
                         self.drag_from = None;
                         match self.tool {
                             Tool::Marquee => {
-                                self.doc.selection = (!r.is_empty()).then_some(r);
+                                let sel = if self.marquee_ellipse { Selection::ellipse(r, dw, dh) } else { Selection::rect(r, dw, dh) };
+                                self.apply_selection(sel, mods.shift, alt);
                             }
                             Tool::Crop => {
                                 if r.is_empty() {
@@ -1560,18 +1857,38 @@ impl PhotocraftApp {
                                     self.status = "Pulsa Intro o «Recortar» para aplicar".into();
                                 }
                             }
-                            Tool::Shape if !r.is_empty() => {
-                                self.doc.checkpoint_layer();
-                                let stroke = (!self.shape_filled).then_some(self.shape_stroke);
+                            Tool::Shape => {
+                                let before = self.doc.layers[self.doc.active].pixels.clone();
                                 let col = rgba(self.primary);
-                                let ell = self.shape_ellipse;
-                                let d = paint::shape(&mut self.doc.active_layer().pixels, r, ell, stroke, col, clip);
-                                self.doc.mark_dirty(d);
+                                let img = &mut self.doc.layers[self.doc.active].pixels;
+                                let d = match self.shape_kind {
+                                    ShapeKind::Line => {
+                                        let b = Brush { radius: self.shape_stroke / 2.0, hardness: 0.9, flow: 1.0, color: col, erase: false };
+                                        let first = paint::stamp(img, from.0, from.1, &b, clip);
+                                        paint::stroke(img, from, to, &b, clip).map_or(first, |r| r.union(first))
+                                    }
+                                    kind if !r.is_empty() => {
+                                        let stroke = (!self.shape_filled).then_some(self.shape_stroke);
+                                        paint::shape(img, r, kind == ShapeKind::Ellipse, stroke, col, clip)
+                                    }
+                                    _ => IRect { x0: 0, y0: 0, x1: 0, y1: 0 },
+                                };
+                                if !d.is_empty() {
+                                    if let Some(sel) = &self.doc.selection {
+                                        sel.apply(&before, &mut self.doc.layers[self.doc.active].pixels, d);
+                                    }
+                                    self.doc.checkpoint_layer_with(before);
+                                    self.doc.mark_dirty(d);
+                                }
                             }
                             Tool::Gradient => {
-                                self.doc.checkpoint_layer();
+                                let before = self.doc.layers[self.doc.active].pixels.clone();
                                 let (c0, c1) = (rgba(self.primary), rgba(self.secondary));
-                                paint::linear_gradient(&mut self.doc.active_layer().pixels, from, to, c0, c1, clip);
+                                paint::linear_gradient(&mut self.doc.layers[self.doc.active].pixels, from, to, c0, c1, clip);
+                                if let Some(sel) = &self.doc.selection {
+                                    sel.apply(&before, &mut self.doc.layers[self.doc.active].pixels, clip);
+                                }
+                                self.doc.checkpoint_layer_with(before);
                                 self.doc.mark_dirty(clip);
                             }
                             _ => {}
@@ -1579,6 +1896,61 @@ impl PhotocraftApp {
                     }
                 }
             }
+            _ => {}
+        }
+    }
+
+    /// Un paso de una herramienta de pincel en el punto `ip` de la imagen.
+    fn brush_step(&mut self, tool: Tool, ip: (f32, f32), clip: IRect) {
+        let brush = Brush {
+            radius: self.size / 2.0,
+            hardness: self.hardness,
+            flow: if matches!(tool, Tool::Brush | Tool::Eraser | Tool::Clone) { self.flow } else { 1.0 },
+            color: rgba(self.primary),
+            erase: tool == Tool::Eraser,
+        };
+        let first = !self.stroking;
+        if first {
+            if tool == Tool::Clone && self.clone_src.is_none() {
+                self.status = "Primero haz Alt+clic para elegir de dónde copiar".into();
+                return;
+            }
+            self.doc.checkpoint_layer();
+            self.stroke_base = Some(self.doc.layers[self.doc.active].pixels.clone());
+            self.stroking = true;
+            if let Some(src) = self.clone_src {
+                self.clone_offset = ((src.0 - ip.0).round() as i64, (src.1 - ip.1).round() as i64);
+            }
+            self.last_pos = ip;
+        }
+        let (strength, burn, off) = (self.strength, self.burn, self.clone_offset);
+        let active = self.doc.active;
+        let Some(base) = self.stroke_base.as_ref() else { return };
+        let img = &mut self.doc.layers[active].pixels;
+        if base.dimensions() != img.dimensions() {
+            self.stroking = false;
+            self.stroke_base = None;
+            return;
+        }
+        let mut prev = self.last_pos;
+        let mut one = |x: f32, y: f32| -> IRect {
+            let d = (x - prev.0, y - prev.1);
+            prev = (x, y);
+            match tool {
+                Tool::Clone => paint::clone_stamp(img, base, x, y, off, &brush, clip),
+                Tool::BlurBrush => paint::blur_stamp(img, x, y, &brush, strength, clip),
+                Tool::Dodge => paint::dodge_burn(img, x, y, &brush, strength, !burn, clip),
+                Tool::Smudge => paint::smudge_stamp(img, x, y, d, &brush, strength, clip),
+                _ => paint::stamp(img, x, y, &brush, clip),
+            }
+        };
+        let rect = if first { Some(one(ip.0, ip.1)) } else { paint::along(self.last_pos, ip, brush.radius, &mut one) };
+        self.last_pos = ip;
+        if let Some(r) = rect.filter(|r| !r.is_empty()) {
+            if let Some(sel) = &self.doc.selection {
+                sel.apply(base, &mut self.doc.layers[active].pixels, r);
+            }
+            self.doc.mark_dirty(r);
         }
     }
 
@@ -1595,11 +1967,17 @@ impl PhotocraftApp {
             Dialog::Shortcuts => "Atajos de teclado",
             Dialog::About => "Acerca de Photocraft",
             Dialog::Error(_) => "No se ha podido completar",
+            Dialog::Text { .. } => "Texto",
+        };
+        // Los diálogos con vista previa se apartan para dejar ver la imagen.
+        let (align, offset) = match d {
+            Dialog::Text { .. } | Dialog::Adjust { .. } => (egui::Align2::RIGHT_TOP, [-320.0, 110.0]),
+            _ => (egui::Align2::CENTER_CENTER, [0.0, 0.0]),
         };
         egui::Window::new(title)
             .collapsible(false)
             .resizable(false)
-            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .anchor(align, offset)
             .min_width(340.0)
             .show(ctx, |ui| match d {
                 Dialog::NewDoc { w, h, transparent } => {
@@ -1765,6 +2143,56 @@ impl PhotocraftApp {
                         keep = false;
                     }
                 }
+                Dialog::Text { pos, text, layer } => {
+                    if *layer >= self.doc.layers.len() {
+                        keep = false;
+                        return;
+                    }
+                    let mut changed = false;
+                    ui.label("Escribe el texto (Intro añade una línea nueva):");
+                    let edit = ui.add(egui::TextEdit::multiline(text).desired_rows(3).desired_width(320.0).hint_text("Tu texto"));
+                    if !edit.has_focus() && text.is_empty() {
+                        edit.request_focus();
+                    }
+                    changed |= edit.changed();
+                    ui.horizontal(|ui| {
+                        ui.label("Fuente");
+                        let name = self.fonts.get(self.font_idx).map(|f| f.name.clone()).unwrap_or_default();
+                        egui::ComboBox::from_id_salt("fuente-dialogo").width(200.0).selected_text(name).show_ui(ui, |ui| {
+                            for (i, f) in self.fonts.iter().enumerate() {
+                                changed |= ui.selectable_value(&mut self.font_idx, i, &f.name).changed();
+                            }
+                        });
+                    });
+                    ui.horizontal(|ui| {
+                        ui.label("Tamaño");
+                        changed |= ui.add(egui::DragValue::new(&mut self.text_size).range(4.0..=1000.0).suffix(" px")).changed();
+                        ui.label("Color");
+                        let mut c = self.primary;
+                        if egui::color_picker::color_edit_button_srgba(ui, &mut c, egui::color_picker::Alpha::OnlyBlend).changed() {
+                            self.set_primary(c);
+                            changed = true;
+                        }
+                    });
+                    if changed {
+                        let (p, t, l) = (*pos, text.clone(), *layer);
+                        self.render_text_layer(p, &t, l);
+                    }
+                    ui.add_space(6.0);
+                    ui.horizontal(|ui| {
+                        if ui.add_enabled(!text.trim().is_empty(), egui::Button::new("Añadir texto").fill(theme::ACCENT)).clicked() {
+                            self.status = "Texto añadido en una capa nueva".into();
+                            self.thumbs_rev = u64::MAX;
+                            keep = false;
+                        }
+                        if ui.button("Cancelar").clicked() {
+                            // Quita la capa de vista previa (deshace su creación).
+                            self.doc.undo();
+                            self.doc.redo_clear();
+                            keep = false;
+                        }
+                    });
+                }
                 Dialog::Error(msg) => {
                     ui.label(msg.as_str());
                     if ui.button("Aceptar").clicked() {
@@ -1842,6 +2270,33 @@ fn draw_marching(p: &egui::Painter, r: Rect, time: f64) {
         r2.left_top() + vec2(off.min(r2.width()), 0.0),
     ];
     p.extend(egui::Shape::dashed_line(&shifted, Stroke::new(1.0_f32, Color32::BLACK), 5.0, 5.0));
+}
+
+/// Contorno de una selección de cualquier forma (blanco con trazos negros).
+fn draw_outline(p: &egui::Painter, segs: &[[(u32, u32); 2]], to_screen: impl Fn(u32, u32) -> Pos2, time: f64) {
+    let white = Stroke::new(1.0_f32, Color32::WHITE);
+    let black = Stroke::new(1.0_f32, Color32::BLACK);
+    let phase = ((time * 4.0) as i64 % 2) as u32;
+    for s in segs {
+        let (a, b) = (to_screen(s[0].0, s[0].1), to_screen(s[1].0, s[1].1));
+        p.line_segment([a, b], white);
+        // Trazos negros de 4 px de imagen que alternan con el tiempo
+        let horizontal = s[0].1 == s[1].1;
+        let (start, end) = if horizontal { (s[0].0, s[1].0) } else { (s[0].1, s[1].1) };
+        let mut k = start;
+        while k < end {
+            let dash_end = (k + 4).min(end);
+            if ((k / 4) + phase).is_multiple_of(2) {
+                let (pa, pb) = if horizontal {
+                    (to_screen(k, s[0].1), to_screen(dash_end, s[0].1))
+                } else {
+                    (to_screen(s[0].0, k), to_screen(s[0].0, dash_end))
+                };
+                p.line_segment([pa, pb], black);
+            }
+            k = dash_end;
+        }
+    }
 }
 
 /// Imagen para pantalla: la composición sobre un damero que indica transparencia.
@@ -1978,7 +2433,7 @@ mod tests {
         let screen = Rect::from_min_size(Pos2::ZERO, vec2(1280.0, 800.0));
         let mut pos = pos2(600.0, 400.0);
         let mut down = false;
-        let tool_keys = [Key::V, Key::M, Key::C, Key::B, Key::E, Key::K, Key::G, Key::U, Key::I, Key::H, Key::Z];
+        let tool_keys: Vec<Key> = Tool::ALL.iter().map(|t| t.key()).collect();
         for f in 0..frames {
             let mut events = Vec::new();
             let mut mods = Modifiers::NONE;
@@ -2053,54 +2508,95 @@ mod tests {
     #[test]
     fn each_tool_drag_on_canvas_works() {
         let ctx = egui::Context::default();
-        let mut app = PhotocraftApp::headless(&ctx, Document::new(300, 200, true));
+        let mut app = PhotocraftApp::headless(&ctx, Document::new(300, 200, false));
         let screen = Rect::from_min_size(Pos2::ZERO, vec2(1280.0, 800.0));
-        let frame = |app: &mut PhotocraftApp, events: Vec<Event>, t: f64| {
+        let mut t = 0.0;
+        let mut frame = |app: &mut PhotocraftApp, events: Vec<Event>| {
+            t += 0.05;
             let input = RawInput { screen_rect: Some(screen), time: Some(t), predicted_dt: 1.0 / 30.0, events, ..Default::default() };
             let _ = ctx.run(input, |ctx| app.frame(ctx));
         };
-        let mut t = 0.0;
         for _ in 0..3 {
-            frame(&mut app, vec![], t);
-            t += 0.1;
+            frame(&mut app, vec![]);
         }
+        let press = |p: Pos2, down: bool| Event::PointerButton { pos: p, button: PointerButton::Primary, pressed: down, modifiers: Modifiers::NONE };
         for tool in Tool::ALL {
             app.set_tool(tool);
-            let rev = app.doc.revision;
-            let a = pos2(450.0, 380.0);
-            let b = pos2(620.0, 470.0);
-            frame(&mut app, vec![Event::PointerMoved(a)], t);
-            t += 0.05;
-            frame(&mut app, vec![Event::PointerButton { pos: a, button: PointerButton::Primary, pressed: true, modifiers: Modifiers::NONE }], t);
-            for k in 1..=10 {
-                t += 0.03;
-                let p = a + (b - a) * (k as f32 / 10.0);
-                frame(&mut app, vec![Event::PointerMoved(p)], t);
+            if tool == Tool::Clone {
+                app.clone_src = Some((20.0, 20.0));
             }
-            t += 0.05;
-            frame(&mut app, vec![Event::PointerButton { pos: b, button: PointerButton::Primary, pressed: false, modifiers: Modifiers::NONE }], t);
-            t += 0.5;
-            frame(&mut app, vec![], t);
+            if tool == Tool::Fill {
+                // Un color distinto del que ya hay bajo el cursor.
+                app.set_primary(Color32::from_rgb(10, 200, 90));
+            }
+            let layers = app.doc.layers.len();
+            let rev = app.doc.revision;
+            // Centro del lienzo: la imagen siempre queda centrada, también tras recortar.
+            let a = pos2(480.0, 420.0);
+            let b = pos2(560.0, 470.0);
+            frame(&mut app, vec![Event::PointerMoved(a)]);
+            if matches!(tool, Tool::Wand | Tool::Text | Tool::Fill | Tool::Zoom | Tool::Picker) {
+                frame(&mut app, vec![press(a, true)]);
+                frame(&mut app, vec![press(a, false)]);
+            } else {
+                frame(&mut app, vec![press(a, true)]);
+                // El lazo necesita encerrar una zona: recorre un triángulo.
+                let path: Vec<Pos2> = if tool == Tool::Lasso { vec![b, pos2(a.x, b.y), a] } else { vec![b] };
+                let mut from = a;
+                for to in path.iter().copied() {
+                    for k in 1..=10 {
+                        frame(&mut app, vec![Event::PointerMoved(from + (to - from) * (k as f32 / 10.0))]);
+                    }
+                    from = to;
+                }
+                frame(&mut app, vec![press(from, false)]);
+            }
+            frame(&mut app, vec![]);
             assert_eq!(app.internal_errors, 0, "{tool:?}");
             match tool {
-                Tool::Brush | Tool::Eraser | Tool::Gradient | Tool::Shape | Tool::Move => {
-                    // El borrador sobre transparente no cambia nada visible, pero sí se ejecuta.
-                    if tool != Tool::Eraser {
-                        assert!(app.doc.revision > rev, "{tool:?} no ha modificado la imagen");
-                    }
+                t if t.is_brush() || matches!(t, Tool::Gradient | Tool::Shape | Tool::Move | Tool::Fill) => {
+                    assert!(app.doc.revision > rev, "{tool:?} no ha modificado la imagen");
                 }
-                Tool::Marquee => assert!(app.doc.selection.is_some(), "la selección no se ha creado"),
-                Tool::Crop => assert!(app.crop_rect.is_some(), "no hay zona de recorte"),
+                Tool::Marquee | Tool::Lasso | Tool::Wand => {
+                    assert!(app.doc.selection.is_some(), "{tool:?} no ha creado la selección");
+                    app.deselect();
+                }
+                Tool::Crop => {
+                    assert!(app.crop_rect.is_some(), "no hay zona de recorte");
+                    let before = (app.doc.width, app.doc.height);
+                    app.apply_crop();
+                    assert_ne!((app.doc.width, app.doc.height), before);
+                }
+                Tool::Text => {
+                    assert!(matches!(app.dialog, Some(Dialog::Text { .. })), "no se ha abierto el diálogo de texto");
+                    assert_eq!(app.doc.layers.len(), layers + 1);
+                    let (pos, layer) = match &app.dialog {
+                        Some(Dialog::Text { pos, layer, .. }) => (*pos, *layer),
+                        _ => unreachable!(),
+                    };
+                    app.render_text_layer(pos, "Hola", layer);
+                    assert!(app.doc.layers[layer].pixels.pixels().any(|p| p[3] > 0), "el texto no se ha dibujado");
+                    app.dialog = None;
+                }
+                Tool::Zoom => assert!(app.zoom > 0.0),
                 _ => {}
             }
-            if tool == Tool::Marquee {
-                app.doc.selection = None;
-            }
-            if tool == Tool::Crop {
-                let before = (app.doc.width, app.doc.height);
-                app.apply_crop();
-                assert_ne!((app.doc.width, app.doc.height), before);
-            }
         }
+    }
+
+    #[test]
+    fn brushes_respect_a_lasso_selection() {
+        let ctx = egui::Context::default();
+        let mut app = PhotocraftApp::headless(&ctx, Document::new(100, 100, false));
+        app.doc.set_selection(Selection::polygon(&[(0.0, 0.0), (50.0, 0.0), (0.0, 50.0)], 100, 100));
+        app.set_primary(Color32::RED);
+        app.size = 20.0;
+        app.hardness = 1.0;
+        let clip = app.doc.edit_area();
+        app.brush_step(Tool::Brush, (5.0, 5.0), clip);
+        app.brush_step(Tool::Brush, (95.0, 95.0), clip);
+        let px = &app.doc.layers[0].pixels;
+        assert_eq!(px.get_pixel(5, 5).0, [255, 0, 0, 255], "dentro de la selección se pinta");
+        assert_eq!(px.get_pixel(60, 60).0, [255, 255, 255, 255], "fuera no");
     }
 }

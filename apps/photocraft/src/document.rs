@@ -1,5 +1,6 @@
 //! Documento de Photocraft: capas, mezcla y deshacer/rehacer.
 
+use crate::selection::Selection;
 use image::{Rgba, RgbaImage};
 use std::path::PathBuf;
 
@@ -137,7 +138,7 @@ impl Layer {
 
 enum Snapshot {
     Layer { index: usize, pixels: RgbaImage },
-    Full { layers: Vec<Layer>, active: usize, width: u32, height: u32, selection: Option<IRect> },
+    Full { layers: Vec<Layer>, active: usize, width: u32, height: u32, selection: Option<Selection> },
 }
 
 const UNDO_LIMIT: usize = 40;
@@ -152,9 +153,11 @@ pub struct Document {
     /// Zona que hay que volver a pintar en pantalla.
     pub dirty: Option<IRect>,
     /// Zona seleccionada; las herramientas solo actúan dentro de ella.
-    pub selection: Option<IRect>,
+    pub selection: Option<Selection>,
     /// Aumenta con cada cambio (sirve para refrescar miniaturas).
     pub revision: u64,
+    /// Aumenta cada vez que cambia la selección.
+    pub selection_rev: u64,
     layer_counter: u32,
     undo: Vec<Snapshot>,
     redo: Vec<Snapshot>,
@@ -185,6 +188,7 @@ impl Document {
             dirty: Some(IRect::full(width, height)),
             selection: None,
             revision: 0,
+            selection_rev: 0,
             layer_counter: n,
             undo: Vec::new(),
             redo: Vec::new(),
@@ -249,7 +253,7 @@ impl Document {
             active: self.active,
             width: self.width,
             height: self.height,
-            selection: self.selection,
+            selection: self.selection.clone(),
         }
     }
 
@@ -278,9 +282,9 @@ impl Document {
             l.opacity = l.opacity.clamp(0.0, 1.0);
         }
         self.active = self.active.min(self.layers.len() - 1);
-        if let Some(sel) = self.selection {
-            let s = sel.intersect(self.full_rect());
-            self.selection = (!s.is_empty()).then_some(s);
+        if self.selection.as_ref().is_some_and(|s| s.dimensions() != (w, h)) {
+            self.selection = None;
+            self.selection_rev += 1;
         }
         if let Some(d) = self.dirty {
             self.dirty = Some(d.intersect(self.full_rect()));
@@ -292,17 +296,29 @@ impl Document {
 
     /// Zona donde se puede pintar: la selección o todo el lienzo.
     pub fn edit_area(&self) -> IRect {
-        self.selection.unwrap_or_else(|| self.full_rect())
+        self.selection.as_ref().map_or_else(|| self.full_rect(), |s| s.bounds)
     }
 
-    /// Copia en `img` los píxeles de `original` que quedan fuera de la selección.
-    pub fn keep_outside_selection(&self, original: &RgbaImage, img: &mut RgbaImage) {
-        let Some(sel) = self.selection else { return };
-        for (x, y, p) in img.enumerate_pixels_mut() {
-            if !sel.contains(x, y) {
-                *p = *original.get_pixel(x, y);
-            }
+    /// Fuera de la selección recupera los píxeles de `original` (en `area`).
+    pub fn mask_to_selection(&self, original: &RgbaImage, img: &mut RgbaImage, area: IRect) {
+        if let Some(sel) = &self.selection {
+            sel.apply(original, img, area);
         }
+    }
+
+    /// Igual que `mask_to_selection` para toda la imagen.
+    pub fn keep_outside_selection(&self, original: &RgbaImage, img: &mut RgbaImage) {
+        self.mask_to_selection(original, img, self.full_rect());
+    }
+
+    #[cfg(test)]
+    pub fn select_rect(&mut self, r: IRect) {
+        self.set_selection(Selection::rect(r, self.width, self.height));
+    }
+
+    pub fn set_selection(&mut self, s: Option<Selection>) {
+        self.selection = s.filter(|s| s.dimensions() == (self.width, self.height));
+        self.selection_rev += 1;
     }
 
     /// Recorta el documento al rectángulo `r`.
@@ -318,10 +334,15 @@ impl Document {
     pub fn clear_selection_pixels(&mut self) {
         let area = self.edit_area();
         self.checkpoint_layer();
+        let sel = self.selection.clone();
         let px = &mut self.layers[self.active].pixels;
         for y in area.y0..area.y1 {
             for x in area.x0..area.x1 {
-                px.put_pixel(x, y, Rgba([0, 0, 0, 0]));
+                let m = sel.as_ref().map_or(255, |s| s.alpha(x, y));
+                if m > 0 {
+                    let p = px.get_pixel_mut(x, y);
+                    p.0[3] = (p.0[3] as f32 * (1.0 - m as f32 / 255.0)).round() as u8;
+                }
             }
         }
         self.mark_dirty(area);
@@ -342,9 +363,15 @@ impl Document {
                 self.width = width;
                 self.height = height;
                 self.selection = selection;
+                self.selection_rev += 1;
                 inverse
             }
         }
+    }
+
+    /// Olvida lo que se podía rehacer (tras cancelar una vista previa).
+    pub fn redo_clear(&mut self) {
+        self.redo.clear();
     }
 
     pub fn can_undo(&self) -> bool {
@@ -462,6 +489,7 @@ impl Document {
         self.width = w;
         self.height = h;
         self.selection = None;
+        self.selection_rev += 1;
         self.mark_all_dirty();
     }
 
@@ -597,12 +625,12 @@ mod tests {
     #[test]
     fn crop_and_clear_selection() {
         let mut d = Document::new(10, 8, false);
-        d.selection = Some(IRect { x0: 2, y0: 2, x1: 4, y1: 4 });
+        d.select_rect(IRect { x0: 2, y0: 2, x1: 4, y1: 4 });
         d.clear_selection_pixels();
         assert_eq!(d.layers[0].pixels.get_pixel(3, 3).0[3], 0);
         assert_eq!(d.layers[0].pixels.get_pixel(5, 5).0[3], 255);
         d.crop(IRect { x0: 1, y0: 1, x1: 6, y1: 5 });
-        assert_eq!((d.width, d.height, d.selection), (5, 4, None));
+        assert_eq!((d.width, d.height, d.selection.is_none()), (5, 4, true));
         assert!(d.undo());
         assert_eq!((d.width, d.height), (10, 8));
     }
@@ -643,7 +671,15 @@ mod tests {
                 8 => d.transform_all(image::imageops::rotate90),
                 9 => {
                     let r = IRect::clamped(rnd(w) as i64 - 3, rnd(h) as i64 - 3, rnd(w + 6) as i64, rnd(h + 6) as i64, w, h);
-                    d.selection = (!r.is_empty()).then_some(r);
+                    d.selection = match rnd(4) {
+                        0 => Selection::ellipse(r, w, h),
+                        1 => Selection::polygon(&[(r.x0 as f32, r.y0 as f32), (r.x1 as f32, r.y0 as f32 + 2.0), (r.x0 as f32 + 1.0, r.y1 as f32)], w, h),
+                        2 => Selection::magic_wand(&d.layers[d.active].pixels, rnd(w), rnd(h), rnd(60) as u8, rnd(2) == 0),
+                        _ => Selection::rect(r, w, h),
+                    };
+                    if rnd(5) == 0 {
+                        d.selection = d.selection.as_ref().and_then(|s| s.inverted());
+                    }
                 }
                 10 => d.selection = None,
                 11 => {
@@ -668,8 +704,8 @@ mod tests {
                     paint::shape(&mut d.active_layer().pixels, r, rnd(2) == 0, (rnd(2) == 0).then_some(2.0), [200, 0, 0, 255], clip);
                 }
                 14 => {
-                    let sel = d.selection;
-                    let px = paint::shift(&d.layers[d.active].pixels, rnd(30) as i64 - 15, rnd(30) as i64 - 15, sel);
+                    let sel = d.selection.clone();
+                    let px = paint::shift(&d.layers[d.active].pixels, rnd(30) as i64 - 15, rnd(30) as i64 - 15, sel.as_ref());
                     d.active_layer().pixels = px;
                     d.mark_all_dirty();
                 }
@@ -688,8 +724,9 @@ mod tests {
             for l in &d.layers {
                 assert_eq!(l.pixels.dimensions(), (d.width, d.height), "paso {step}");
             }
-            if let Some(sel) = d.selection {
-                assert!(sel.x1 <= d.width && sel.y1 <= d.height, "paso {step}");
+            if let Some(sel) = &d.selection {
+                assert!(sel.bounds.x1 <= d.width && sel.bounds.y1 <= d.height, "paso {step}");
+                assert_eq!(sel.dimensions(), (d.width, d.height), "paso {step}");
             }
             let _ = d.composite_region(d.full_rect());
         }
@@ -700,10 +737,10 @@ mod tests {
         let mut d = Document::new(10, 10, false);
         d.layers.push(Layer::new("rara", 4, 20, Rgba([1, 1, 1, 255])));
         d.active = 9;
-        d.selection = Some(IRect { x0: 5, y0: 5, x1: 50, y1: 50 });
+        d.selection = Selection::rect(IRect { x0: 5, y0: 5, x1: 50, y1: 50 }, 60, 60);
         d.repair();
         assert_eq!(d.layers[1].pixels.dimensions(), (10, 10));
         assert_eq!(d.active, 1);
-        assert_eq!(d.selection, Some(IRect { x0: 5, y0: 5, x1: 10, y1: 10 }));
+        assert!(d.selection.is_none(), "una selección de otro tamaño se descarta");
     }
 }
