@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Kcodosz Hub
+GenericName=Comunidad de Roblox
+Comment=El perfil SecretKcodosz, la comunidad Kcodosz y sus juegos de Roblox
+Exec=kcodosz-hub
+Icon=kcodosz-hub
+Terminal=false
+Categories=Game;Network;
+StartupWMClass=kcodosz-hub

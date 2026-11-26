@@ -6,7 +6,9 @@
 
 #![allow(dead_code)]
 
-use eframe::egui::{self, Color32, FontData, FontDefinitions, FontFamily, FontId, RichText, Rounding, Stroke};
+use eframe::egui::{
+    self, Color32, FontData, FontDefinitions, FontFamily, FontId, RichText, Rounding, Stroke,
+};
 
 pub const BG: Color32 = Color32::from_rgb(19, 18, 20);
 pub const PANEL: Color32 = Color32::from_rgb(28, 27, 30);
@@ -49,7 +51,10 @@ pub fn title(text: &str, size: f32) -> RichText {
 
 /// Botón principal: píldora coral con texto blanco.
 pub fn primary_button(text: &str) -> egui::Button<'static> {
-    egui::Button::new(caps(text, 13.0).color(ON_ACCENT)).fill(ACCENT).rounding(16.0).min_size(egui::vec2(0.0, 32.0))
+    egui::Button::new(caps(text, 13.0).color(ON_ACCENT))
+        .fill(ACCENT)
+        .rounding(16.0)
+        .min_size(egui::vec2(0.0, 32.0))
 }
 
 /// Botón secundario: píldora con contorno.
@@ -63,14 +68,26 @@ pub fn secondary_button(text: &str) -> egui::Button<'static> {
 
 fn install_fonts(ctx: &egui::Context) {
     let mut fonts = FontDefinitions::default();
-    fonts.font_data.insert("BricolageXB".into(), FontData::from_static(include_bytes!("fonts/BricolageGrotesque-ExtraBold.ttf")));
-    fonts.font_data.insert("BricolageSB".into(), FontData::from_static(include_bytes!("fonts/BricolageGrotesque-SemiBold.ttf")));
-    let fallback: Vec<String> = fonts.families.get(&FontFamily::Proportional).cloned().unwrap_or_default();
+    fonts.font_data.insert(
+        "BricolageXB".into(),
+        FontData::from_static(include_bytes!("fonts/BricolageGrotesque-ExtraBold.ttf")),
+    );
+    fonts.font_data.insert(
+        "BricolageSB".into(),
+        FontData::from_static(include_bytes!("fonts/BricolageGrotesque-SemiBold.ttf")),
+    );
+    let fallback: Vec<String> = fonts
+        .families
+        .get(&FontFamily::Proportional)
+        .cloned()
+        .unwrap_or_default();
     let mut display = vec!["BricolageXB".to_string()];
     display.extend(fallback.iter().cloned());
     let mut label = vec!["BricolageSB".to_string()];
     label.extend(fallback);
-    fonts.families.insert(FontFamily::Name(DISPLAY.into()), display);
+    fonts
+        .families
+        .insert(FontFamily::Name(DISPLAY.into()), display);
     fonts.families.insert(FontFamily::Name(LABEL.into()), label);
     ctx.set_fonts(fonts);
 }
@@ -83,7 +100,12 @@ pub fn apply(ctx: &egui::Context) {
     v.window_fill = PANEL;
     v.window_stroke = Stroke::new(1.0_f32, BORDER);
     v.window_rounding = Rounding::same(14.0);
-    v.window_shadow = egui::epaint::Shadow { offset: egui::vec2(0.0, 16.0), blur: 36.0, spread: 0.0, color: Color32::from_black_alpha(150) };
+    v.window_shadow = egui::epaint::Shadow {
+        offset: egui::vec2(0.0, 16.0),
+        blur: 36.0,
+        spread: 0.0,
+        color: Color32::from_black_alpha(150),
+    };
     v.menu_rounding = Rounding::same(10.0);
     v.extreme_bg_color = Color32::from_rgb(14, 13, 15);
     v.faint_bg_color = PANEL_LIGHT;
@@ -107,7 +129,12 @@ pub fn apply(ctx: &egui::Context) {
     v.widgets.active.bg_stroke = Stroke::new(1.0_f32, ACCENT);
     v.widgets.active.fg_stroke = Stroke::new(1.5_f32, Color32::WHITE);
     v.widgets.open.weak_bg_fill = PANEL_LIGHT;
-    for w in [&mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
+    for w in [
+        &mut v.widgets.inactive,
+        &mut v.widgets.hovered,
+        &mut v.widgets.active,
+        &mut v.widgets.open,
+    ] {
         w.rounding = r;
     }
     ctx.set_visuals(v);
@@ -116,6 +143,7 @@ pub fn apply(ctx: &egui::Context) {
         s.spacing.item_spacing = egui::vec2(8.0, 6.0);
         s.spacing.button_padding = egui::vec2(12.0, 5.0);
         s.spacing.slider_width = 150.0;
-        s.text_styles.insert(egui::TextStyle::Heading, display(20.0));
+        s.text_styles
+            .insert(egui::TextStyle::Heading, display(20.0));
     });
 }
