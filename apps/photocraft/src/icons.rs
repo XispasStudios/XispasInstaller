@@ -400,7 +400,7 @@ pub fn paint_logo(p: &Painter, r: Rect) {
     let k = s / 24.0;
     let o = r.center() - vec2(s, s) / 2.0;
     let at = |x: f32, y: f32| o + vec2(x * k, y * k);
-    p.rect_filled(r, 5.5 * k, crate::theme::ACCENT);
+    p.rect_filled(r, 5.5 * k, Color32::from_rgb(59, 130, 246));
     let violet = Color32::from_rgb(139, 92, 246);
     p.add(Shape::convex_polygon(vec![at(24.0, 0.0), at(24.0, 24.0), at(0.0, 24.0)], violet.gamma_multiply(0.6), Stroke::NONE));
     p.circle_filled(at(16.5, 7.5), 2.6 * k, Color32::WHITE);
@@ -419,11 +419,11 @@ pub fn button(ui: &mut Ui, icon: Icon, size: f32, selected: bool, enabled: bool,
     } else {
         Color32::TRANSPARENT
     };
-    ui.painter().rect_filled(rect, 6.0, bg);
+    ui.painter().rect_filled(rect, 0.0, bg);
     let fg = if !enabled {
         crate::theme::MUTED.gamma_multiply(0.45)
     } else if selected {
-        Color32::WHITE
+        crate::theme::ON_ACCENT
     } else {
         crate::theme::TEXT
     };

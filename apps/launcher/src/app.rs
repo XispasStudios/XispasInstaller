@@ -79,73 +79,76 @@ impl LauncherApp {
         }
     }
 
-    // ---------- paneles ----------
+    // ---------- cabecera ----------
 
-    fn sidebar(&mut self, ui: &mut egui::Ui) {
-        ui.add_space(14.0);
-        ui.horizontal(|ui| {
-            let (r, _) = ui.allocate_exact_size(vec2(38.0, 38.0), Sense::hover());
-            art::paint_logo(ui.painter(), r);
-            ui.vertical(|ui| {
-                ui.label(RichText::new("Xispa").strong().size(17.0));
-                ui.label(RichText::new("Creative Suite").color(theme::MUTED).size(12.5));
-            });
-        });
-        ui.add_space(22.0);
+    /// Cabecera dividida en celdas por líneas finas.
+    fn top_bar(&mut self, ui: &mut egui::Ui) {
+        let bar = ui.max_rect();
+        let p = ui.painter().clone();
+        let line = Stroke::new(1.0_f32, theme::BORDER);
+        // Celda del logotipo
+        let logo_cell = egui::Rect::from_min_size(bar.min, vec2(bar.height(), bar.height()));
+        art::paint_logo(&p, logo_cell.shrink(14.0));
+        p.line_segment([logo_cell.right_top(), logo_cell.right_bottom()], line);
+        // Navegación
         let installed = self.statuses.iter().filter(|s| matches!(s, AppStatus::Installed { .. })).count();
-        for (page, label, badge) in [
-            (Page::Apps, "Aplicaciones", APPS.len().to_string()),
-            (Page::Installed, "Instaladas", installed.to_string()),
-            (Page::About, "Acerca de", String::new()),
+        let mut x = logo_cell.right();
+        for (page, label) in [
+            (Page::Apps, format!("Aplicaciones  {}", APPS.len())),
+            (Page::Installed, format!("Instaladas  {installed}")),
+            (Page::About, "Acerca de".to_string()),
         ] {
+            let galley = p.layout_no_wrap(label.to_uppercase(), theme::label_font(12.0), theme::TEXT);
+            let cell = egui::Rect::from_min_size(egui::pos2(x, bar.top()), vec2(galley.size().x + 44.0, bar.height()));
+            let resp = ui.interact(cell, ui.id().with(("nav", label.clone())), Sense::click());
             let selected = self.page == page;
-            let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 38.0), Sense::click());
-            let fill = if selected {
-                theme::ACCENT
-            } else if resp.hovered() {
-                theme::PANEL_LIGHT
-            } else {
-                Color32::TRANSPARENT
-            };
-            ui.painter().rect_filled(r, 8.0, fill);
-            ui.painter().text(r.left_center() + vec2(14.0, 0.0), egui::Align2::LEFT_CENTER, label, egui::FontId::proportional(15.0), if selected { Color32::WHITE } else { theme::TEXT });
-            if !badge.is_empty() {
-                ui.painter().text(r.right_center() - vec2(14.0, 0.0), egui::Align2::RIGHT_CENTER, badge, egui::FontId::proportional(13.0), if selected { Color32::WHITE } else { theme::MUTED });
+            if resp.hovered() && !selected {
+                p.rect_filled(cell, 0.0, theme::PANEL_LIGHT);
             }
+            let col = if selected || resp.hovered() { Color32::WHITE } else { theme::MUTED };
+            p.galley(egui::pos2(cell.left() + 22.0, cell.center().y - galley.size().y / 2.0), galley, col);
+            if selected {
+                p.line_segment([cell.left_bottom() + vec2(0.0, -1.0), cell.right_bottom() + vec2(0.0, -1.0)], Stroke::new(2.0_f32, Color32::WHITE));
+            }
+            p.line_segment([cell.right_top(), cell.right_bottom()], line);
             if resp.clicked() {
                 self.page = page;
             }
-            ui.add_space(2.0);
+            x = cell.right();
         }
-        ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
-            ui.add_space(12.0);
-            ui.label(RichText::new(format!("Launcher {}", env!("CARGO_PKG_VERSION"))).small().color(theme::MUTED));
-        });
+        // Buscador a la derecha
+        let search = egui::Rect::from_min_max(egui::pos2(bar.right() - 300.0, bar.top()), bar.max);
+        p.line_segment([search.left_top(), search.left_bottom()], line);
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(search.shrink2(vec2(18.0, 16.0))));
+        child.add(
+            egui::TextEdit::singleline(&mut self.query)
+                .hint_text(theme::caps("Buscar aplicaciones", 11.5).color(theme::MUTED))
+                .frame(false)
+                .desired_width(search.width() - 36.0),
+        );
+        p.line_segment([bar.left_bottom(), bar.right_bottom()], line);
     }
 
-    fn header(&mut self, ui: &mut egui::Ui, title: &str, subtitle: &str) {
-        ui.add_space(18.0);
+    fn hero(&mut self, ui: &mut egui::Ui) {
+        ui.add_space(30.0);
         ui.horizontal(|ui| {
-            ui.vertical(|ui| {
-                ui.label(RichText::new(title).size(26.0).strong());
-                ui.label(RichText::new(subtitle).color(theme::MUTED));
-            });
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                egui::Frame::none().fill(theme::PANEL_LIGHT).rounding(8.0).inner_margin(egui::Margin::symmetric(10.0, 6.0)).show(ui, |ui| {
-                    ui.add(egui::TextEdit::singleline(&mut self.query).hint_text("Buscar aplicaciones").frame(false).desired_width(220.0));
-                });
-            });
+            let (r, _) = ui.allocate_exact_size(vec2(64.0, 64.0), Sense::hover());
+            art::paint_mark(ui.painter(), r, Color32::WHITE);
+            ui.add_space(6.0);
+            ui.label(theme::title("XISPA", 64.0).color(Color32::WHITE));
         });
-        ui.add_space(12.0);
+        ui.add_space(6.0);
+        ui.label(theme::title("Herramientas creativas libres.", 24.0).color(Color32::WHITE));
+        ui.add_space(4.0);
+        ui.label(RichText::new("Programas nativos para Linux, sin suscripciones. Instala solo lo que necesites.").color(theme::MUTED).size(15.0));
+        ui.add_space(22.0);
     }
 
     fn category_chips(&mut self, ui: &mut egui::Ui) {
         ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = 6.0;
             let mut chip = |ui: &mut egui::Ui, label: &str, value: Option<Category>| {
-                let selected = self.category == value;
-                let b = egui::Button::new(RichText::new(label).color(if selected { Color32::WHITE } else { theme::TEXT }))
-                    .fill(if selected { theme::ACCENT } else { theme::PANEL_LIGHT })
-                    .rounding(16.0);
+                let b = if self.category == value { theme::primary_button(label) } else { theme::secondary_button(label) };
                 if ui.add(b).clicked() {
                     self.category = value;
                 }
@@ -155,7 +158,7 @@ impl LauncherApp {
                 chip(ui, c.label(), Some(c));
             }
         });
-        ui.add_space(14.0);
+        ui.add_space(18.0);
     }
 
     fn app_grid(&mut self, ui: &mut egui::Ui, only_installed: bool) {
@@ -166,33 +169,35 @@ impl LauncherApp {
         if list.is_empty() {
             ui.add_space(40.0);
             ui.vertical_centered(|ui| {
-                ui.label(RichText::new(if only_installed { "Todavía no hay aplicaciones instaladas." } else { "No hay aplicaciones que coincidan con la búsqueda." }).size(16.0));
-                if only_installed && ui.button("Ver todas las aplicaciones").clicked() {
+                ui.label(theme::title(if only_installed { "Aún no hay nada instalado." } else { "Sin resultados." }, 20.0));
+                ui.add_space(8.0);
+                ui.label(RichText::new(if only_installed { "Instala una aplicación desde «Aplicaciones»." } else { "Prueba con otra búsqueda o categoría." }).color(theme::MUTED));
+                ui.add_space(12.0);
+                if only_installed && ui.add(theme::primary_button("Ver aplicaciones")).clicked() {
                     self.page = Page::Apps;
                 }
             });
             return;
         }
-        let gap = 14.0;
-        let card_w = 300.0;
-        let avail = ui.available_width() - 4.0;
-        let cols = ((avail + gap) / (card_w + gap)).floor().max(1.0) as usize;
-        let w = ((avail - gap * (cols as f32 - 1.0)) / cols as f32).floor();
+        // Rejilla con líneas compartidas: cada tarjeta dibuja su borde superior e
+        // izquierdo; las de la última columna o fila cierran por la derecha y abajo.
+        let avail = ui.available_width() - 2.0;
+        let cols = (avail / 300.0).floor().clamp(1.0, 4.0) as usize;
+        let w = (avail / cols as f32).floor();
+        let h = 206.0;
+        let rows = list.len().div_ceil(cols);
+        let (grid, _) = ui.allocate_exact_size(vec2(w * cols as f32, h * rows as f32), Sense::hover());
         let mut action: Option<(usize, &'static str)> = None;
-        for row in list.chunks(cols) {
-            ui.horizontal_top(|ui| {
-                ui.spacing_mut().item_spacing.x = gap;
-                for app in row {
-                    let i = Self::index_of(app);
-                    let status = self.statuses[i];
-                    ui.allocate_ui_with_layout(vec2(w, 190.0), egui::Layout::top_down(egui::Align::LEFT), |ui| {
-                        if let Some(a) = self.card(ui, app, status, w) {
-                            action = Some((i, a));
-                        }
-                    });
-                }
-            });
-            ui.add_space(gap);
+        for (n, app) in list.iter().enumerate() {
+            let (c, r) = (n % cols, n / cols);
+            let cell = egui::Rect::from_min_size(grid.min + vec2(c as f32 * w, r as f32 * h), vec2(w, h));
+            let i = Self::index_of(app);
+            let status = self.statuses[i];
+            let last_col = c == cols - 1 || n == list.len() - 1;
+            let last_row = r == rows - 1;
+            if let Some(a) = self.card(ui, cell, app, status, last_col, last_row) {
+                action = Some((i, a));
+            }
         }
         if let Some((i, a)) = action {
             match a {
@@ -204,89 +209,99 @@ impl LauncherApp {
         }
     }
 
-    /// Tarjeta de una aplicación. Devuelve la acción pulsada.
-    fn card(&self, ui: &mut egui::Ui, app: &AppInfo, status: AppStatus, w: f32) -> Option<&'static str> {
-        let mut action = None;
+    /// Tarjeta de una aplicación en `cell`. Devuelve la acción pulsada.
+    fn card(&self, ui: &mut egui::Ui, cell: egui::Rect, app: &AppInfo, status: AppStatus, last_col: bool, last_row: bool) -> Option<&'static str> {
+        let p = ui.painter();
+        let line = Stroke::new(1.0_f32, theme::BORDER);
+        let hovered = ui.rect_contains_pointer(cell);
+        p.rect_filled(cell, 0.0, if hovered { theme::PANEL } else { theme::BG });
+        p.line_segment([cell.left_top(), cell.right_top()], line);
+        p.line_segment([cell.left_top(), cell.left_bottom()], line);
+        if last_col {
+            p.line_segment([cell.right_top(), cell.right_bottom()], line);
+        }
+        if last_row {
+            p.line_segment([cell.left_bottom(), cell.right_bottom()], line);
+        }
         let dev = status == AppStatus::InDevelopment;
-        egui::Frame::none()
-            .fill(theme::PANEL)
-            .stroke(Stroke::new(1.0_f32, theme::BORDER))
-            .rounding(14.0)
-            .inner_margin(16.0)
-            .show(ui, |ui| {
-                ui.set_width(w - 34.0);
-                ui.set_height(156.0);
+        let mut action = None;
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(cell.shrink(22.0)).layout(egui::Layout::top_down(egui::Align::LEFT)));
+        let ui = &mut child;
+        ui.horizontal(|ui| {
+            let (r, _) = ui.allocate_exact_size(vec2(52.0, 52.0), Sense::hover());
+            art::paint_app_icon(ui.painter(), r, app.id, app.hue, &app.initials(), dev);
+            ui.add_space(6.0);
+            ui.vertical(|ui| {
+                ui.label(theme::title(app.name, 15.0).color(if dev { theme::MUTED } else { Color32::WHITE }));
+                ui.label(theme::caps(app.category.label(), 10.5).color(theme::MUTED));
+                let (text, col) = match status {
+                    AppStatus::InDevelopment => ("En desarrollo", theme::WARN),
+                    AppStatus::NotIncluded => ("No incluida", theme::MUTED),
+                    AppStatus::ReadyToInstall => ("Lista para instalar", Color32::WHITE),
+                    AppStatus::Installed { .. } => ("Instalada", theme::OK),
+                };
                 ui.horizontal(|ui| {
-                    let (r, _) = ui.allocate_exact_size(vec2(56.0, 56.0), Sense::hover());
-                    art::paint_app_icon(ui.painter(), r, app.id, app.hue, &app.initials(), dev);
-                    ui.vertical(|ui| {
-                        ui.label(RichText::new(format!("Xispa {}", app.name)).strong().size(16.0));
-                        ui.label(RichText::new(app.category.label()).color(theme::MUTED).size(12.5));
-                        let (text, col) = match status {
-                            AppStatus::InDevelopment => ("En desarrollo", Color32::from_rgb(234, 179, 8)),
-                            AppStatus::NotIncluded => ("No incluida en este paquete", theme::MUTED),
-                            AppStatus::ReadyToInstall => ("Lista para instalar", theme::ACCENT_HOVER),
-                            AppStatus::Installed { .. } => ("Instalada", Color32::from_rgb(34, 197, 94)),
-                        };
-                        ui.horizontal(|ui| {
-                            let (r, _) = ui.allocate_exact_size(vec2(8.0, 8.0), Sense::hover());
-                            ui.painter().circle_filled(r.center(), 4.0, col);
-                            ui.label(RichText::new(text).color(col).size(12.5));
-                        });
-                    });
-                });
-                ui.add_space(8.0);
-                ui.label(RichText::new(app.summary).color(if dev { theme::MUTED } else { theme::TEXT }));
-                ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
-                    ui.horizontal(|ui| match status {
-                        AppStatus::Installed { can_reinstall } => {
-                            if ui.add(egui::Button::new(RichText::new("Abrir").color(Color32::WHITE)).fill(theme::ACCENT).min_size(vec2(90.0, 30.0))).clicked() {
-                                action = Some("abrir");
-                            }
-                            if can_reinstall && ui.button("Reinstalar").on_hover_text("Vuelve a instalar la versión incluida en este paquete").clicked() {
-                                action = Some("reinstalar");
-                            }
-                            if ui.button("Desinstalar").clicked() {
-                                action = Some("desinstalar");
-                            }
-                        }
-                        AppStatus::ReadyToInstall => {
-                            if ui.add(egui::Button::new(RichText::new("Instalar").color(Color32::WHITE)).fill(theme::ACCENT).min_size(vec2(90.0, 30.0))).clicked() {
-                                action = Some("instalar");
-                            }
-                        }
-                        AppStatus::NotIncluded => {
-                            ui.add_enabled(false, egui::Button::new("Instalar").min_size(vec2(90.0, 30.0)))
-                                .on_disabled_hover_text("Descarga el paquete completo de la suite para instalarla");
-                        }
-                        AppStatus::InDevelopment => {
-                            ui.add_enabled(false, egui::Button::new("Próximamente").min_size(vec2(110.0, 30.0)));
-                        }
-                    });
+                    let (r, _) = ui.allocate_exact_size(vec2(7.0, 7.0), Sense::hover());
+                    ui.painter().rect_filled(r, 0.0, col);
+                    ui.label(theme::caps(text, 10.5).color(col));
                 });
             });
+        });
+        ui.add_space(10.0);
+        ui.label(RichText::new(app.summary).color(if dev { theme::MUTED } else { theme::TEXT }));
+        ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 6.0;
+                match status {
+                    AppStatus::Installed { can_reinstall } => {
+                        if ui.add(theme::primary_button("Abrir")).clicked() {
+                            action = Some("abrir");
+                        }
+                        if can_reinstall && ui.add(theme::secondary_button("Reinstalar")).on_hover_text("Vuelve a instalar la versión incluida en este paquete").clicked() {
+                            action = Some("reinstalar");
+                        }
+                        if ui.add(theme::secondary_button("Desinstalar")).clicked() {
+                            action = Some("desinstalar");
+                        }
+                    }
+                    AppStatus::ReadyToInstall => {
+                        if ui.add(theme::primary_button("Instalar")).clicked() {
+                            action = Some("instalar");
+                        }
+                    }
+                    AppStatus::NotIncluded => {
+                        ui.add_enabled(false, theme::secondary_button("Instalar"))
+                            .on_disabled_hover_text("Descarga el paquete completo de la suite para instalarla");
+                    }
+                    AppStatus::InDevelopment => {
+                        ui.add_enabled(false, theme::secondary_button("Próximamente"));
+                    }
+                }
+            });
+        });
         action
     }
 
     fn about(&mut self, ui: &mut egui::Ui) {
-        ui.add_space(24.0);
+        ui.add_space(30.0);
         ui.horizontal(|ui| {
-            let (r, _) = ui.allocate_exact_size(vec2(72.0, 72.0), Sense::hover());
-            art::paint_logo(ui.painter(), r);
+            let (r, _) = ui.allocate_exact_size(vec2(64.0, 64.0), Sense::hover());
+            art::paint_mark(ui.painter(), r, Color32::WHITE);
+            ui.add_space(6.0);
             ui.vertical(|ui| {
-                ui.label(RichText::new("Xispa Creative Suite").size(26.0).strong());
-                ui.label(RichText::new(format!("Launcher {} · Xispa Studios", env!("CARGO_PKG_VERSION"))).color(theme::MUTED));
+                ui.label(theme::title("Xispa Creative Suite", 28.0).color(Color32::WHITE));
+                ui.label(theme::caps(&format!("Launcher {} · Xispa Studios", env!("CARGO_PKG_VERSION")), 11.0).color(theme::MUTED));
             });
         });
-        ui.add_space(16.0);
+        ui.add_space(18.0);
         let available = APPS.iter().filter(|a| a.stage == catalog::Stage::Available).count();
         ui.label(format!("{available} de {} aplicaciones disponibles. El resto están en desarrollo.", APPS.len()));
         ui.label("Programas nativos para Linux escritos en Rust. Cada aplicación se instala por separado.");
-        ui.add_space(12.0);
-        ui.hyperlink_to("Web del proyecto", "https://claude.ai/artifact/X3pXgzopPHyEzTHDB3jWuv");
-        ui.hyperlink_to("Código y versiones en GitHub", "https://github.com/XispasStudios/XispasInstaller");
-        ui.add_space(16.0);
-        ui.label(RichText::new("Dónde está cada cosa").strong());
+        ui.add_space(14.0);
+        ui.hyperlink_to(theme::caps("Web del proyecto", 12.0), "https://claude.ai/artifact/X3pXgzopPHyEzTHDB3jWuv");
+        ui.hyperlink_to(theme::caps("Código en GitHub", 12.0), "https://github.com/XispasStudios/XispasInstaller");
+        ui.add_space(18.0);
+        ui.label(theme::caps("Dónde está cada cosa", 11.0).color(theme::MUTED));
         ui.label(RichText::new("Programas: ~/.local/bin   ·   Accesos del menú: ~/.local/share/applications").monospace().color(theme::MUTED));
         if let Some(dir) = &self.env.bundle_dir {
             ui.label(RichText::new(format!("Paquete de la suite: {}", dir.display())).monospace().color(theme::MUTED));
@@ -300,13 +315,15 @@ impl LauncherApp {
         }
         ctx.request_repaint_after(Duration::from_secs(3));
 
-        egui::SidePanel::left("menu").exact_width(220.0).resizable(false).show(ctx, |ui| self.sidebar(ui));
+        egui::TopBottomPanel::top("cabecera")
+            .exact_height(64.0)
+            .frame(egui::Frame::none().fill(theme::BG))
+            .show_separator_line(false)
+            .show(ctx, |ui| self.top_bar(ui));
         if let Some((text, ok, at)) = self.message.clone() {
             if at.elapsed() < Duration::from_secs(6) {
-                egui::TopBottomPanel::bottom("aviso").show(ctx, |ui| {
-                    ui.add_space(4.0);
-                    ui.label(RichText::new(text).color(if ok { Color32::from_rgb(134, 239, 172) } else { Color32::from_rgb(252, 165, 165) }));
-                    ui.add_space(4.0);
+                egui::TopBottomPanel::bottom("aviso").frame(egui::Frame::none().fill(theme::PANEL).inner_margin(egui::Margin::symmetric(20.0, 10.0))).show(ctx, |ui| {
+                    ui.label(theme::caps(&text, 11.5).color(if ok { theme::OK } else { Color32::from_rgb(252, 165, 165) }));
                 });
                 ctx.request_repaint_after(Duration::from_millis(500));
             } else {
@@ -314,19 +331,25 @@ impl LauncherApp {
             }
         }
         egui::CentralPanel::default()
-            .frame(egui::Frame::none().fill(theme::BG).inner_margin(egui::Margin::symmetric(26.0, 6.0)))
+            .frame(egui::Frame::none().fill(theme::BG).inner_margin(egui::Margin::symmetric(32.0, 0.0)))
             .show(ctx, |ui| {
-                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| match self.page {
-                    Page::Apps => {
-                        self.header(ui, "Aplicaciones", "Todas las herramientas de Xispa Creative Suite");
-                        self.category_chips(ui);
-                        self.app_grid(ui, false);
+                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                    match self.page {
+                        Page::Apps => {
+                            self.hero(ui);
+                            self.category_chips(ui);
+                            self.app_grid(ui, false);
+                        }
+                        Page::Installed => {
+                            ui.add_space(30.0);
+                            ui.label(theme::title("Instaladas", 34.0).color(Color32::WHITE));
+                            ui.label(RichText::new("Las aplicaciones que ya tienes en este equipo.").color(theme::MUTED));
+                            ui.add_space(20.0);
+                            self.app_grid(ui, true);
+                        }
+                        Page::About => self.about(ui),
                     }
-                    Page::Installed => {
-                        self.header(ui, "Instaladas", "Las aplicaciones que ya tienes en este equipo");
-                        self.app_grid(ui, true);
-                    }
-                    Page::About => self.about(ui),
+                    ui.add_space(30.0);
                 });
             });
 
@@ -339,13 +362,13 @@ impl LauncherApp {
                 .show(ctx, |ui| {
                     ui.label(format!("¿Quitar Xispa {} de este equipo?", APPS[i].name));
                     ui.label(RichText::new("Tus imágenes y proyectos no se borran.").color(theme::MUTED));
-                    ui.add_space(8.0);
+                    ui.add_space(10.0);
                     ui.horizontal(|ui| {
-                        if ui.add(egui::Button::new(RichText::new("Desinstalar").color(Color32::WHITE)).fill(Color32::from_rgb(220, 38, 38))).clicked() {
+                        if ui.add(theme::primary_button("Desinstalar")).clicked() {
                             self.do_uninstall(i);
                             close = true;
                         }
-                        if ui.button("Cancelar").clicked() {
+                        if ui.add(theme::secondary_button("Cancelar")).clicked() {
                             close = true;
                         }
                     });

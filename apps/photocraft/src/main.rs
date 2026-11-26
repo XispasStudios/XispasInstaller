@@ -9,6 +9,7 @@ mod paint;
 mod project;
 mod selection;
 mod text;
+#[path = "../../assets/theme.rs"]
 mod theme;
 
 use std::path::PathBuf;

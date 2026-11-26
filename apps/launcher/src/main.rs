@@ -3,6 +3,7 @@
 mod app;
 mod art;
 mod catalog;
+#[path = "../../assets/theme.rs"]
 mod theme;
 
 use std::path::PathBuf;
