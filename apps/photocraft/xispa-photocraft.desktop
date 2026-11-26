@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Xispa Photocraft
+GenericName=Editor de imágenes
+Comment=Edita fotos e imágenes con capas, pinceles y ajustes
+Exec=xispa-photocraft %f
+Icon=xispa-photocraft
+Terminal=false
+Categories=Graphics;2DGraphics;RasterGraphics;
+MimeType=image/png;image/jpeg;
+StartupWMClass=xispa-photocraft
