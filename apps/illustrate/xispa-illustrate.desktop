@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Xispa Illustrate
+GenericName=Editor vectorial
+Comment=Dibuja ilustraciones, logotipos e iconos vectoriales
+Exec=xispa-illustrate %f
+Icon=xispa-illustrate
+Terminal=false
+Categories=Graphics;2DGraphics;VectorGraphics;
+StartupWMClass=xispa-illustrate

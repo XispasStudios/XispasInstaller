@@ -63,6 +63,12 @@ pub fn paint_app_icon(p: &Painter, r: Rect, id: &str, hue: f32, initials: &str, 
         p.circle_filled(at(0.69, 0.31), s * 0.11, white);
         p.add(Shape::convex_polygon(vec![at(0.46, 0.81), at(0.65, 0.56), at(0.86, 0.81)], white.gamma_multiply(0.78), Stroke::NONE));
         p.add(Shape::convex_polygon(vec![at(0.14, 0.81), at(0.42, 0.43), at(0.67, 0.81)], white, Stroke::NONE));
+    } else if id == "illustrate" {
+        let s = r.width();
+        let at = |x: f32, y: f32| -> Pos2 { r.min + vec2(x * s, y * s) };
+        let nib = vec![at(0.5, 0.16), at(0.74, 0.5), at(0.5, 0.84), at(0.26, 0.5)];
+        p.add(Shape::closed_line(nib, Stroke::new(s * 0.075, white)));
+        p.circle_filled(at(0.5, 0.52), s * 0.07, white);
     } else {
         p.text(r.center(), egui::Align2::CENTER_CENTER, initials, crate::theme::display(r.width() * 0.32), white);
     }

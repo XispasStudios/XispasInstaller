@@ -192,7 +192,7 @@ footer{padding:30px 0 calc(30px + env(safe-area-inset-bottom,0px));color:var(--m
   <header class="bar">
     <a class="brand" href="#" aria-label="Xispa, inicio"><span class="badge"><svg><use href="#mark"/></svg></span>Xispa</a>
     <nav class="links" aria-label="Secciones">
-      <a href="#photocraft">Photocraft</a><a href="#launcher">Launcher</a><a href="#apps">Apps</a><a href="#comunidad">Comunidad</a>
+      <a href="#photocraft">Photocraft</a><a href="#illustrate">Illustrate</a><a href="#launcher">Launcher</a><a href="#apps">Apps</a>
     </nav>
     <button class="icon-btn" id="theme" aria-label="Cambiar entre tema claro y oscuro">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
@@ -203,7 +203,7 @@ footer{padding:30px 0 calc(30px + env(safe-area-inset-bottom,0px));color:var(--m
     </button>
   </header>
   <nav class="menu" id="menu" aria-label="Menú">
-    <a href="#photocraft">Photocraft</a><a href="#launcher">Launcher</a><a href="#apps">Apps</a><a href="#instalar">Instalar</a><a href="#comunidad">Comunidad</a>
+    <a href="#photocraft">Photocraft</a><a href="#illustrate">Illustrate</a><a href="#launcher">Launcher</a><a href="#apps">Apps</a><a href="#instalar">Instalar</a><a href="#comunidad">Comunidad</a>
   </nav>
 </div>
 
@@ -213,7 +213,7 @@ footer{padding:30px 0 calc(30px + env(safe-area-inset-bottom,0px));color:var(--m
     <div>
       <span class="eyebrow">Xispa Creative Suite · por Kcodosz</span>
       <h1>Crea a tu <em>manera</em>.</h1>
-      <p>Herramientas creativas para Linux, nativas y sin suscripciones. Empieza por Photocraft, el editor de imágenes.</p>
+      <p>Herramientas creativas para Linux, nativas y sin suscripciones. Ya puedes usar Photocraft para tus fotos e Illustrate para dibujo vectorial.</p>
       <div class="ctas">
         <a class="btn btn-p" href="#instalar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>Descargar el launcher</a>
         <a class="btn btn-g" href="#apps">Ver las apps</a>
@@ -267,6 +267,32 @@ footer{padding:30px 0 calc(30px + env(safe-area-inset-bottom,0px));color:var(--m
   </div>
 </section>
 
+<section id="illustrate">
+  <div class="wrap">
+    <span class="eyebrow rv">Disponible</span>
+    <h2 class="rv">Xispa Illustrate</h2>
+    <p class="lead rv">El editor vectorial de la suite: formas, pluma con curvas, lápiz y texto. Exporta a SVG y PNG exactamente como lo ves.</p>
+    <div class="product rv">
+      <img src="img/illustrate.jpg" width="1400" height="875" alt="Illustrate con una ilustración de sol y colinas y el sol seleccionado con sus tiradores" loading="lazy">
+      <ul class="ticks">
+        <li><span><b>Pluma y lápiz</b>Curvas Bézier precisas o dibujo a mano alzada que se suaviza solo.</span></li>
+        <li><span><b>Formas y texto</b>Rectángulos con esquinas redondeadas, elipses, líneas y texto con tus fuentes.</span></li>
+        <li><span><b>Ordenar y alinear</b>Capas, alinear, traer al frente y medidas exactas.</span></li>
+        <li><span><b>SVG y PNG</b>El SVG convierte el texto en contornos para verse igual en todas partes.</span></li>
+      </ul>
+    </div>
+    <div class="cards c2">
+      <figure class="card rv"><img src="img/illustrate-nodos.jpg" width="1400" height="875" alt="Selección directa mostrando los nodos y tiradores de una curva" loading="lazy"><figcaption>Con la selección directa editas cada nodo y sus tiradores.</figcaption></figure>
+      <div class="card rv" style="display:flex;flex-direction:column;justify-content:center;gap:10px">
+        <h3 style="font-size:22px">También desde la terminal</h3>
+        <p style="color:var(--muted)">Exporta tus dibujos por lotes sin abrir la aplicación.</p>
+        <div class="term"><span class="c">$</span> xispa-illustrate --exportar logo.xvec logo.svg
+<span class="c">$</span> xispa-illustrate --exportar logo.xvec logo.png 2</div>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section id="launcher">
   <div class="wrap">
     <span class="eyebrow rv">Nuevo</span>
@@ -287,7 +313,7 @@ footer{padding:30px 0 calc(30px + env(safe-area-inset-bottom,0px));color:var(--m
   <div class="wrap">
     <span class="eyebrow rv">La suite</span>
     <h2 class="rv">Las 15 aplicaciones</h2>
-    <p class="lead rv">Cada una es un programa independiente. Se construyen de una en una, con el mismo cuidado que Photocraft.</p>
+    <p class="lead rv">Cada una es un programa independiente. Se construyen de una en una: ya hay 2 disponibles.</p>
     <div class="cards c3 rv" id="app-list"></div>
   </div>
 </section>
@@ -296,7 +322,7 @@ footer{padding:30px 0 calc(30px + env(safe-area-inset-bottom,0px));color:var(--m
   <div class="wrap">
     <span class="eyebrow rv">Instalar</span>
     <h2 class="rv">Pruébala en tu Linux</h2>
-    <p class="lead rv">El paquete incluye el launcher y Photocraft. Se crea a partir del código con un comando y se instala solo para tu usuario.</p>
+    <p class="lead rv">El paquete incluye el launcher, Photocraft e Illustrate. Se crea a partir del código con un comando y se instala solo para tu usuario.</p>
     <div class="cards c2 rv">
       <div class="card step">
         <span class="num">1</span>
@@ -324,7 +350,7 @@ footer{padding:30px 0 calc(30px + env(safe-area-inset-bottom,0px));color:var(--m
     <span class="eyebrow rv">Historia</span>
     <h2 class="rv">De Windows a Rust nativo</h2>
     <div class="tl rv">
-      <div class="card"><b>2026<span class="now">Ahora</span></b><p>Nueva generación escrita desde cero: Xispa Photocraft, con 18 herramientas, y el nuevo launcher. Las demás apps están en desarrollo.</p></div>
+      <div class="card"><b>2026<span class="now">Ahora</span></b><p>Nueva generación escrita desde cero: Xispa Photocraft (fotos, 18 herramientas), Xispa Illustrate (vectores) y el nuevo launcher. Las demás apps están en desarrollo.</p></div>
       <div class="card"><b>Linux 2.0</b><p>Launcher en Rust con un catálogo de quince editores de terceros instalados por separado.</p></div>
       <div class="card"><b>Linux 1.0.x</b><p>Generación basada en Electron y motores WASM, con Notes, Canvas, Figstudio y Premiere Plus.</p></div>
       <div class="card"><b>Windows 0.3.78</b><p>La última edición para Windows. Se conserva como versión histórica.</p></div>
@@ -340,7 +366,7 @@ footer{padding:30px 0 calc(30px + env(safe-area-inset-bottom,0px));color:var(--m
     <div class="cards c4 rv" id="comm"></div>
     <div class="join rv">
       <h2 style="font-size:clamp(28px,4.5vw,46px)">¿Te apuntas?</h2>
-      <p>Prueba Photocraft, cuéntanos qué echas de menos y ayúdanos a decidir la próxima app.</p>
+      <p>Prueba Photocraft e Illustrate, cuéntanos qué echas de menos y ayúdanos a decidir la próxima app.</p>
       <div class="ctas">
         <a class="btn btn-p" href="#instalar">Instalar</a>
         <a class="btn btn-g" href="https://github.com/XispasStudios/XispasInstaller/issues">Enviar una idea</a>
@@ -389,7 +415,7 @@ const TOOLS = [
 ];
 /* Estado real de cada app: solo Photocraft está disponible. */
 const APPS = [
-  ["Photocraft","Edición de fotos",220,true],["Illustrate","Ilustración vectorial",32],["Premiere Plus","Edición de vídeo",265],
+  ["Photocraft","Edición de fotos",220,true],["Illustrate","Ilustración vectorial",18,true],["Premiere Plus","Edición de vídeo",265],
   ["Lightstudio","Revelado de fotos",200],["Document Pro","Documentos PDF",0],["Beyond Effects","Efectos y animación",285],
   ["InLayout","Maquetación",330],["Figstudio","Diseño de interfaces",160],["Writer","Procesador de textos",210],
   ["Audiowave","Edición de audio",175],["Present","Presentaciones",20],["Autodraft","Dibujo técnico 2D",0],
@@ -397,13 +423,14 @@ const APPS = [
 ];
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const initials = n => { const p = n.split(" "); return p.length > 1 ? p[0][0] + p[1][0] : n.slice(0, 2); };
+const illuIcon = '<svg class="ic" viewBox="0 0 100 100"><rect width="100" height="100" rx="24" fill="#d9772f"/><path d="M50 16l22 34-22 34-22-34z" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round"/><circle cx="50" cy="52" r="7" fill="#fff"/></svg>';
 const photoIcon = '<svg class="ic" viewBox="0 0 100 100"><rect width="100" height="100" rx="24" fill="url(#gp)"/><circle cx="69" cy="31" r="11" fill="#fff"/><path d="M46 81l19-25 21 25z" fill="#fff" opacity=".78"/><path d="M14 81l28-38 25 38z" fill="#fff"/></svg>';
 const tile = (n, h) => `<svg class="ic" viewBox="0 0 100 100"><rect width="100" height="100" rx="24" fill="hsl(${h} 62% 50%)"/><text x="50" y="62" text-anchor="middle" font-family="Bricolage Grotesque, Arial Black, sans-serif" font-weight="800" font-size="34" fill="#fff">${esc(initials(n))}</text></svg>`;
 
 document.getElementById('tools').innerHTML = TOOLS.map(([k,n,d]) =>
   `<div class="card tool"><kbd>${k}</kbd><div><b>${esc(n)}</b><small>${esc(d)}</small></div></div>`).join('');
 document.getElementById('app-list').innerHTML = APPS.map(([n,d,h,ok]) =>
-  `<div class="card app${ok ? '' : ' dev'}">${ok ? photoIcon : tile(n, h)}<div><b>Xispa ${esc(n)}</b><small>${esc(d)}</small><span class="pill ${ok ? 'ok' : 'dev'}">${ok ? 'Disponible' : 'En desarrollo'}</span></div></div>`).join('');
+  `<div class="card app${ok ? '' : ' dev'}">${n === 'Photocraft' ? photoIcon : n === 'Illustrate' ? illuIcon : tile(n, h)}<div><b>Xispa ${esc(n)}</b><small>${esc(d)}</small><span class="pill ${ok ? 'ok' : 'dev'}">${ok ? 'Disponible' : 'En desarrollo'}</span></div></div>`).join('');
 document.getElementById('comm').innerHTML = COMMUNITY.map(c => {
   const soon = !c.url;
   const open = soon ? '<div class="card cc soon">' : `<a class="card cc" href="${esc(c.url)}" target="_blank" rel="noopener">`;

@@ -383,6 +383,6 @@ mod tests {
         app.category = Some(Category::Cad3d);
         run(&mut app, vec![]);
         assert_eq!(app.statuses.len(), 15);
-        assert_eq!(app.statuses[1], AppStatus::InDevelopment);
+        assert_eq!(app.statuses[2], AppStatus::InDevelopment);
     }
 }

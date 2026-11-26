@@ -14,7 +14,7 @@ VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' "$ROOT/apps/launcher/Cargo.toml" |
 NAME="xispa-creative-suite-$VERSION-linux-x86_64"
 OUT="$ROOT/dist/$NAME"
 
-for app in launcher photocraft; do
+for app in launcher photocraft illustrate; do
     echo "Compilando $app…"
     (cd "$ROOT/apps/$app" && cargo build --release --locked)
 done
@@ -23,6 +23,7 @@ rm -rf "$OUT"
 mkdir -p "$OUT/bin"
 cp "$ROOT/apps/launcher/target/release/xispa-launcher" "$OUT/bin/"
 cp "$ROOT/apps/photocraft/target/release/xispa-photocraft" "$OUT/bin/"
+cp "$ROOT/apps/illustrate/target/release/xispa-illustrate" "$OUT/bin/"
 
 cat > "$OUT/instalar.sh" <<'INSTALL'
 #!/bin/sh
@@ -39,10 +40,11 @@ Xispa Creative Suite $VERSION para Linux x86_64
 Instalar:    ./instalar.sh
 Abrir:       «Xispa Creative Suite» en el menú de aplicaciones
              (o ./bin/xispa-launcher sin instalar)
-Desinstalar: xispa-launcher --uninstall y xispa-photocraft --uninstall
+Desinstalar: xispa-launcher --uninstall, xispa-photocraft --uninstall
+             y xispa-illustrate --uninstall
 
-Incluye: launcher y Xispa Photocraft. El resto de aplicaciones
-aparecen en el launcher como «En desarrollo».
+Incluye: launcher, Xispa Photocraft y Xispa Illustrate. El resto
+de aplicaciones aparecen en el launcher como «En desarrollo».
 README
 
 (cd "$ROOT/dist" && tar czf "$NAME.tar.gz" "$NAME" && sha256sum "$NAME.tar.gz" > "$NAME.tar.gz.sha256")

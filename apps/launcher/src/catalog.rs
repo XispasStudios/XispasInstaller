@@ -73,7 +73,7 @@ impl AppInfo {
 
 pub const APPS: [AppInfo; 15] = [
     AppInfo { id: "photocraft", name: "Photocraft", category: Category::Image, summary: "Edición de fotos con capas, selecciones, pinceles, texto y ajustes.", stage: Stage::Available, hue: 220.0 },
-    AppInfo { id: "illustrate", name: "Illustrate", category: Category::Design, summary: "Ilustración y dibujo vectorial.", stage: Stage::InDevelopment, hue: 32.0 },
+    AppInfo { id: "illustrate", name: "Illustrate", category: Category::Design, summary: "Dibujo vectorial: formas, pluma, texto y exportación a SVG y PNG.", stage: Stage::Available, hue: 18.0 },
     AppInfo { id: "premiere-plus", name: "Premiere Plus", category: Category::VideoAudio, summary: "Edición de vídeo con línea de tiempo.", stage: Stage::InDevelopment, hue: 265.0 },
     AppInfo { id: "lightstudio", name: "Lightstudio", category: Category::Image, summary: "Revelado y organización de fotografías.", stage: Stage::InDevelopment, hue: 200.0 },
     AppInfo { id: "document-pro", name: "Document Pro", category: Category::Documents, summary: "Ver, anotar y editar documentos PDF.", stage: Stage::InDevelopment, hue: 0.0 },
@@ -254,7 +254,8 @@ mod tests {
         let app = &APPS[0];
 
         assert_eq!(env.status(app), AppStatus::ReadyToInstall);
-        assert_eq!(env.status(&APPS[1]), AppStatus::InDevelopment);
+        assert_eq!(env.status(&APPS[1]), AppStatus::NotIncluded, "Illustrate está disponible pero no en este paquete de prueba");
+        assert_eq!(env.status(&APPS[2]), AppStatus::InDevelopment);
         assert_eq!(env.install(app).unwrap(), "instalado");
         assert_eq!(env.status(app), AppStatus::Installed { can_reinstall: true });
         env.launch(app).unwrap();
